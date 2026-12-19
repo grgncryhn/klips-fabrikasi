@@ -1,0 +1,485 @@
+"""
+Klips Fabrikası · Dijital üretim sistemi (IE4038 proje prototipi)
+
+Çalıştırmak için:  pip install -r requirements.txt   sonra   streamlit run app.py
+
+Dört sayfa:
+  1) Kalite kontrol (uzman sistem)  -> operatör 5 tartım girer, K1-K6 kuralları anında çalışır
+  2) Vardiya kaydı                  -> kağıt formun yerini alan giriş, OEE anında hesaplanır
+  3) Yönetim paneli                 -> OEE, duruş nedenleri, açık uyarılar
+  4) CNC arıza riski                -> bakım sorumlusu sensör değerlerini girer, MLP arıza olasılığını verir
+
+Sistem hiçbir kararı kendisi uygulamaz: her öneriyi bir insan Onayla / Gözlemle / Reddet ile karara bağlar.
+"""
+from datetime import datetime
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import plotly.graph_objects as go
+import streamlit as st
+
+KLASOR = Path(__file__).parent / "veri"
+
+st.set_page_config(page_title="Klips Fabrikası · Dijital üretim", page_icon="🏭", layout="wide")
+
+# ---------------------------------------------------------------------------
+# 1) BİLGİ TABANI: kontrol limitleri (ilk 12 gruptan, Adım 2) ve K1-K6 kuralları
+# ---------------------------------------------------------------------------
+CL, UCL, LCL = 12.0034, 12.0829, 11.9239      # merkez çizgisi, üst ve alt kontrol limiti (g)
+R_UCL = 0.2914                                 # R grafiğinin üst limiti (D4 x R ortalaması)
+U2, L2 = 12.0564, 11.9504                      # 2 sigma uyarı sınırları
+SIGMA = 0.05926                                # süreç standart sapması (R ortalaması / d2)
+UTL, LTL = 12.30, 11.70                        # müşteri toleransı (g)
+CPK_SINIR = 1.33
+
+KURALLAR = {
+    "K1": dict(ad="Kontrol limiti aşıldı", neden="Ani bir değişiklik: yeni hammadde partisi veya ölçüm hatası",
+               oneri="Parçaları yeniden tart, hammadde partisini kontrol et; gerekirse hattı durdur", rol="Kalite sorumlusu"),
+    "K2": dict(ad="7 grup aynı tarafta", neden="Kalıcı bir değişiklik: kalıp sıcaklığı değişti",
+               oneri="Kalıp sıcaklığını kontrol et ve ayarla", rol="Operatör"),
+    "K3": dict(ad="6 grup sürekli artış veya azalış", neden="Yavaş ilerleyen değişiklik: kalıp giderek ısınıyor",
+               oneri="Kalıp sıcaklığını izlemeye al", rol="Operatör"),
+    "K4": dict(ad="Dağılım arttı", neden="Düzensizlik: malzeme beslemesi düzensiz",
+               oneri="Malzeme beslemesini kontrol et", rol="Operatör"),
+    "K5": dict(ad="Erken uyarı (2σ)", neden="K1 veya K2'deki sorunun başlangıcı",
+               oneri="Sonraki ölçümü beklemeden yap", rol="Operatör"),
+    "K6": dict(ad="Süreç yetersiz (Cpk)", neden="Kayma uzun süredir düzeltilmedi",
+               oneri="Süreç iyileştirme çalışması başlat", rol="Kalite sorumlusu"),
+}
+
+
+def g3(x):
+    """Sayıyı Türkçe biçimde 3 basamakla yazar: 12.062 -> 12,062"""
+    return f"{x:.3f}".replace(".", ",")
+
+
+# ---------------------------------------------------------------------------
+# 2) ÇIKARIM MOTORU: ileri zincirleme. Yeni grup gelince kurallar sırayla denenir.
+#    Öncelik sırası K1 > K2 > K3 > K4 > K5 (listede ilk çıkan en ciddisidir).
+# ---------------------------------------------------------------------------
+def cikarim(gruplar):
+    ort = [float(np.mean(g)) for g in gruplar]
+    acik = [max(g) - min(g) for g in gruplar]
+    n, x, sonuc = len(ort), ort[-1], []
+
+    if x > UCL or x < LCL:
+        sinir = f"UCL {g3(UCL)}" if x > UCL else f"LCL {g3(LCL)}"
+        sonuc.append(("K1", f"Grup {n} ortalaması {g3(x)} g, kontrol limitinin ({sinir} g) dışında."))
+    if n >= 7:
+        s = ort[-7:]
+        if all(v > CL for v in s) or all(v < CL for v in s):
+            yon = "üstünde" if s[0] > CL else "altında"
+            sonuc.append(("K2", f"Son 7 grubun ({n-6}–{n}) hepsi merkez çizgisinin ({g3(CL)} g) {yon}."))
+    if n >= 6:
+        s = ort[-6:]
+        art = all(s[i] > s[i - 1] for i in range(1, 6))
+        aza = all(s[i] < s[i - 1] for i in range(1, 6))
+        if art or aza:
+            sonuc.append(("K3", f"Son 6 grup sürekli {'artıyor' if art else 'azalıyor'}."))
+    if acik[-1] > R_UCL:
+        sonuc.append(("K4", f"Grubun açıklığı {g3(acik[-1])} g, R limitini ({g3(R_UCL)} g) aşıyor."))
+    if n >= 3:
+        s = ort[-3:]
+        ust, alt = sum(v > U2 for v in s), sum(v < L2 for v in s)
+        if ust >= 2 or alt >= 2:
+            sinir = f"üst sınırının ({g3(U2)} g) üstünde" if ust >= 2 else f"alt sınırının ({g3(L2)} g) altında"
+            liste = ", ".join(f"grup {n-2+i} = {g3(v)}" for i, v in enumerate(s))
+            sonuc.append(("K5", f"Son 3 grubun {max(ust, alt)}'si 2σ {sinir}: {liste}."))
+
+    son8 = ort[-8:]
+    mu = float(np.mean(son8))
+    cpk = min(UTL - mu, mu - LTL) / (3 * SIGMA)
+    return sonuc, cpk, x, acik[-1]
+
+
+# ---------------------------------------------------------------------------
+# 3) VERİ ve OTURUM DURUMU
+# ---------------------------------------------------------------------------
+@st.cache_data
+def spc_verisi():
+    df = pd.read_csv(KLASOR / "spc_olcumler.csv")
+    return [row[["o1", "o2", "o3", "o4", "o5"]].tolist() for _, row in df.iterrows()], df["saat"].tolist()
+
+
+@st.cache_data
+def vardiya_verisi():
+    return pd.read_csv(KLASOR / "vardiya_kayitlari.csv")
+
+
+ORNEK, SAATLER = spc_verisi()
+BASLANGIC = 19          # ilk 19 grup geçmiş veri olarak yüklü; operatör 20. grubu (saat 03:00) girer
+
+
+def saat_of(g):
+    return SAATLER[g - 1] if g <= len(SAATLER) else f"{(7 + g) % 24:02d}:00"
+
+
+def ornegi_doldur():
+    g = len(st.session_state.gruplar) + 1
+    if g <= len(ORNEK):
+        for i in range(5):
+            st.session_state[f"w{i}"] = ORNEK[g - 1][i]
+
+
+def sifirla():
+    for k in list(st.session_state.keys()):
+        del st.session_state[k]
+
+
+if "gruplar" not in st.session_state:
+    st.session_state.gruplar = [list(g) for g in ORNEK[:BASLANGIC]]
+    st.session_state.kayit = []          # karar kaydı
+    st.session_state.son = None          # son çalıştırılan grubun sonucu
+    st.session_state.vardiyalar = []
+    st.session_state.risk = None
+    st.session_state.risk_kayit = []
+    ornegi_doldur()
+
+
+# ---------------------------------------------------------------------------
+# 4) KENAR ÇUBUĞU: rol seçimi ve dönüşüm durumu
+# ---------------------------------------------------------------------------
+def kenar():
+    with st.sidebar:
+        st.selectbox("Giriş yapan rol", ["Operatör", "Kalite sorumlusu", "Bakım sorumlusu", "Yönetici"], key="rol")
+        st.selectbox("Makine", ["Enjeksiyon-1"], key="makine", help="Pilot makine: uzman sistem önce burada deneniyor.")
+        st.markdown("**Dönüşüm durumu**")
+        st.markdown("✅ Aşama 1: dijital veri  \n🟠 Aşama 2: uzman sistem (pilot)  \n⚪ Aşama 3: veri birikiyor")
+        st.divider()
+        st.button("Gösterimi baştan başlat", on_click=sifirla, width="stretch")
+        st.caption("Veriler sentetiktir (Adım 1). Arıza modeli AI4I 2020 verisiyle eğitildi (Adım 3).")
+
+
+# ---------------------------------------------------------------------------
+# SAYFA 1: KALİTE KONTROL (UZMAN SİSTEM)
+# ---------------------------------------------------------------------------
+def kural_calistir():
+    w = [float(st.session_state[f"w{i}"]) for i in range(5)]
+    st.session_state.gruplar.append(w)
+    g = len(st.session_state.gruplar)
+    sonuc, cpk, x, r = cikarim(st.session_state.gruplar)
+    st.session_state.son = dict(g=g, sonuc=sonuc, cpk=cpk, x=x, r=r, olcum=w)
+    kodlar = [k for k, _ in sonuc] + (["K6"] if cpk < CPK_SINIR and g >= 8 else [])
+    st.session_state.kayit.insert(0, {
+        "Saat": saat_of(g), "Grup": g, "Kural": " ".join(kodlar) or "–",
+        "Öneri": KURALLAR[sonuc[0][0]]["oneri"] if sonuc else "Devam",
+        "Karar": "Bekliyor" if sonuc else "–", "Kim": "", "Gerekçe": "",
+    })
+    ornegi_doldur()   # bir sonraki saatin örnek ölçümü kutulara gelir (istenirse değiştirilir)
+
+
+def karar_ver(karar, gerekce=""):
+    satir = st.session_state.kayit[0]
+    satir.update({"Karar": karar, "Kim": st.session_state.rol, "Gerekçe": gerekce})
+
+
+def grafik(gruplar):
+    ort = [float(np.mean(g)) for g in gruplar]
+    x = list(range(1, len(ort) + 1))
+    renk = ["#e8251a" if (v > UCL or v < LCL) else "#f2a900" if (v > U2 or v < L2) else "#262730" for v in ort]
+    boy = [9 if i == len(ort) - 1 else 6 for i in range(len(ort))]
+    fig = go.Figure()
+    for y, ad, stil, c in [(UCL, "UCL", "dash", "#e8251a"), (LCL, "LCL", "dash", "#e8251a"),
+                           (U2, "2σ", "dot", "#9aa0a6"), (L2, "2σ", "dot", "#9aa0a6"), (CL, "CL", "solid", "#9aa0a6")]:
+        fig.add_hline(y=y, line_dash=stil, line_color=c, line_width=1.5,
+                      annotation_text=ad, annotation_position="right", annotation_font_color="#6b6f7b")
+    fig.add_trace(go.Scatter(x=x, y=ort, mode="lines+markers", line=dict(color="#262730", width=2),
+                             marker=dict(color=renk, size=boy, line=dict(color="white", width=1.5)),
+                             hovertemplate="Grup %{x}<br>Ortalama %{y:.3f} g<extra></extra>"))
+    fig.update_layout(height=360, margin=dict(l=50, r=40, t=10, b=40), showlegend=False,
+                      xaxis=dict(title="Grup (saatlik)", dtick=5, range=[0.5, max(25.5, len(ort) + 0.5)]),
+                      yaxis=dict(title="Ortalama ağırlık (g)", range=[11.88, max(12.12, max(ort) + 0.02)], tickformat=".2f"),
+                      plot_bgcolor="white")
+    return fig
+
+
+def sayfa_kalite():
+    gruplar = st.session_state.gruplar
+    g_sonraki = len(gruplar) + 1
+    st.title("Kalite kontrol · Enjeksiyon-1")
+    st.caption("Her saat 5 klips tart, değerleri gir. Uzman sistem K1–K6 kurallarını anında çalıştırır; son kararı insan verir.")
+
+    c1, c2, c3 = st.columns([1.15, 1.85, 1.5], gap="medium")
+
+    with c1, st.container(border=True):
+        st.markdown("#### ① Ölçüm gir")
+        st.caption(f"Saat {saat_of(g_sonraki)} · grup {g_sonraki}")
+        with st.form("olcum"):
+            a, b = st.columns(2)
+            for i in range(5):
+                (a if i % 2 == 0 else b).number_input(f"Klips {i+1} (g)", key=f"w{i}", min_value=11.0, max_value=13.0,
+                                                      step=0.001, format="%.3f")
+            st.form_submit_button("Kuralları çalıştır", type="primary", on_click=kural_calistir,
+                                  width="stretch")
+        st.button("Örnek ölçümü doldur", on_click=ornegi_doldur, width="stretch",
+                  disabled=g_sonraki > len(ORNEK),
+                  help="Adım 1'deki örnek fabrika verisinden bu saatin gerçek ölçümlerini getirir.")
+        son = st.session_state.son
+        if son:
+            st.markdown(f"Son girilen grup **{son['g']}**  \nOrtalama **{g3(son['x'])} g** · Açıklık (R) **{g3(son['r'])} g**")
+
+    with c2, st.container(border=True):
+        st.markdown("#### ② Kontrol grafiği")
+        st.plotly_chart(grafik(gruplar), width="stretch", config={"displayModeBar": False})
+        if son and len(gruplar) >= 8:
+            cpk = son["cpk"]
+            if cpk < CPK_SINIR:
+                st.error(f"**K6 · Süreç yetersiz:** son 8 grubun Cpk değeri {cpk:.2f} (sınır 1,33). "
+                         f"Öneri: {KURALLAR['K6']['oneri']}. Kararı veren: Kalite sorumlusu.")
+            else:
+                st.caption(f"Süreç yeterliliği (K6): son 8 grubun Cpk değeri {cpk:.2f}, sınır 1,33. Süreç yeterli.")
+
+    with c3, st.container(border=True):
+        st.markdown("#### ③ Uzman sistemin önerisi")
+        if not son:
+            st.info("Ölçümü girip **Kuralları çalıştır**'a bas. Öneri burada çıkacak.")
+        elif not son["sonuc"]:
+            st.success(f"**Grup {son['g']}: Normal.** Hiçbir kural tetiklenmedi. Öneri: üretime devam.")
+        else:
+            ana = son["sonuc"][0][0]
+            K = KURALLAR[ana]
+            kutu = st.error if ana == "K1" else st.warning
+            kutu(f"**{' · '.join(k for k, _ in son['sonuc'])} · {K['ad']}**  \n"
+                 f"**Öneri:** {K['oneri']}.  \n**Kararı veren:** {K['rol']}")
+            with st.expander("Neden bu öneri?", expanded=True):
+                for kod, aciklama in son["sonuc"]:
+                    st.markdown(f"- **{kod}:** {aciklama}")
+                st.markdown(f"- **Olası neden:** {K['neden']}.")
+                st.markdown(f"- 5 ölçüm: {' · '.join(g3(v) for v in son['olcum'])} g")
+                if len(son["sonuc"]) > 1:
+                    st.caption("Birden fazla kural tetiklendi; en ciddi olanın önerisi gösteriliyor (K1 > K2 > K3 > K4 > K5).")
+
+            st.markdown("**④ Karar**")
+            satir = st.session_state.kayit[0]
+            if satir["Karar"] != "Bekliyor":
+                st.success(f"Kaydedildi: **{satir['Karar']}** ({satir['Kim']}).")
+            elif st.session_state.rol != K["rol"]:
+                st.info(f"Bu kararı **{K['rol']}** verir. Soldaki menüden rolü değiştir.")
+            else:
+                b1, b2 = st.columns(2)
+                b1.button("✔ Onayla", on_click=karar_ver, args=("Onayla",), width="stretch")
+                b2.button("👁 Gözlemle", on_click=karar_ver, args=("Gözlemle",), width="stretch")
+                gerekce = st.text_area("Reddetmek için gerekçe (zorunlu)", key=f"gerekce_{son['g']}",
+                                       placeholder="Örneğin: tartı kalibrasyonu yapılmamıştı")
+                st.button("✖ Reddet", on_click=karar_ver, args=("Reddet", gerekce.strip()),
+                          disabled=len(gerekce.strip()) < 3, width="stretch",
+                          help="Gerekçeler kuralları iyileştirmek (bilgi arıtma) için kullanılır.")
+
+    st.subheader("Karar kaydı")
+    if st.session_state.kayit:
+        st.dataframe(pd.DataFrame(st.session_state.kayit), hide_index=True, width="stretch")
+    else:
+        st.caption("Henüz ölçüm girilmedi. İlk 19 saat geçmiş veri olarak grafikte görünüyor.")
+
+
+# ---------------------------------------------------------------------------
+# SAYFA 2: VARDİYA KAYDI
+# ---------------------------------------------------------------------------
+def sayfa_vardiya():
+    st.title("Vardiya kaydı")
+    st.caption("Kağıt formun yerini alan ekran. Değerleri değiştirince OEE anında hesaplanır.")
+    c1, c2 = st.columns([1.2, 1], gap="large")
+    with c1, st.container(border=True):
+        a, b = st.columns(2)
+        vardiya = a.selectbox("Vardiya", ["Sabah", "Akşam", "Gece"])
+        makine = b.selectbox("Makine", ["Enjeksiyon-1", "Enjeksiyon-2"])
+        plan = a.number_input("Planlanan süre (dk)", 0, 600, 480)
+        durus = b.number_input("Duruş süresi (dk)", 0, 600, 89)
+        neden = st.selectbox("Duruş nedeni", ["Arıza", "Kalıp değişimi", "Malzeme bekleme", "Ayar"])
+        uretilen = a.number_input("Üretilen adet", 0, 10000, 3172)
+        hatali = b.number_input("Hatalı adet", 0, 10000, 173)
+    calisma = plan - durus
+    A = calisma / plan if plan else 0
+    P = uretilen / (10 * calisma) if calisma > 0 else 0       # ideal hız: dakikada 10 klips
+    Q = (uretilen - hatali) / uretilen if uretilen else 0
+    with c2, st.container(border=True):
+        st.subheader("Vardiya OEE")
+        st.metric("OEE", f"%{A*P*Q*100:.1f}".replace(".", ","))
+        m1, m2, m3 = st.columns(3)
+        m1.metric("Kullanılabilirlik", f"%{A*100:.1f}".replace(".", ","))
+        m2.metric("Performans", f"%{P*100:.1f}".replace(".", ","))
+        m3.metric("Kalite", f"%{Q*100:.1f}".replace(".", ","))
+        st.caption("OEE = Kullanılabilirlik × Performans × Kalite")
+        if st.button("Vardiyayı kaydet", type="primary", width="stretch"):
+            st.session_state.vardiyalar.insert(0, dict(Zaman=datetime.now().strftime("%d.%m %H:%M"), Vardiya=vardiya,
+                                                       Makine=makine, Duruş=durus, Neden=neden, Üretilen=uretilen,
+                                                       Hatalı=hatali, OEE=round(A * P * Q * 100, 1)))
+            st.success("Kaydedildi. Yönetim panelinde görünür.")
+    if st.session_state.vardiyalar:
+        st.subheader("Bu oturumda girilen vardiyalar")
+        st.dataframe(pd.DataFrame(st.session_state.vardiyalar), hide_index=True, width="stretch")
+
+
+# ---------------------------------------------------------------------------
+# SAYFA 3: YÖNETİM PANELİ
+# ---------------------------------------------------------------------------
+def sayfa_panel():
+    v = vardiya_verisi().copy()
+    calisma = v.planlanan - v.durus
+    v["A"] = calisma / v.planlanan
+    v["P"] = v.uretilen / (v.ideal_hiz * calisma)
+    v["Q"] = (v.uretilen - v.hatali) / v.uretilen
+    v["OEE"] = v.A * v.P * v.Q
+    oee = v.OEE.mean()
+
+    st.title(f"Fabrika OEE %{oee*100:.0f}: dünya standardı %85'in altında")
+    st.caption(f"{v.tarih.nunique()} gün, {len(v)} vardiya kaydı (Adım 1'deki örnek fabrika verisi).")
+    m = st.columns(4)
+    m[0].metric("OEE", f"%{oee*100:.1f}".replace(".", ","), f"{(oee-0.85)*100:.1f} puan (hedef %85)".replace(".", ","),
+                delta_color="inverse" if oee > 0.85 else "normal")
+    m[1].metric("Kullanılabilirlik", f"%{v.A.mean()*100:.1f}".replace(".", ","))
+    m[2].metric("Performans", f"%{v.P.mean()*100:.1f}".replace(".", ","))
+    m[3].metric("Kalite", f"%{v.Q.mean()*100:.1f}".replace(".", ","))
+
+    c1, c2 = st.columns(2, gap="large")
+    with c1, st.container(border=True):
+        st.subheader("Duruş nedenleri")
+        d = v.groupby("neden").durus.sum().sort_values()
+        fig = go.Figure(go.Bar(x=d.values, y=d.index, orientation="h",
+                               marker_color=["#e8251a" if n == d.idxmax() else "#9aa0a6" for n in d.index],
+                               text=[f"%{x/d.sum()*100:.0f}" for x in d.values], textposition="outside",
+                               hovertemplate="%{y}: %{x} dk<extra></extra>"))
+        fig.update_layout(height=280, margin=dict(l=10, r=40, t=10, b=30), xaxis_title="Toplam süre (dk)", xaxis_range=[0, d.max() * 1.18],
+                          plot_bgcolor="white")
+        st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
+        st.caption("En büyük kayıp arıza: Aşama 3'teki arıza riski modelinin gerekçesi.")
+    with c2, st.container(border=True):
+        st.subheader("Açık uyarılar")
+        son = st.session_state.son
+        bekleyen = [k for k in st.session_state.kayit if k["Karar"] == "Bekliyor"]
+        if son and son["sonuc"]:
+            st.warning(f"Kalite (grup {son['g']}): {' '.join(k for k, _ in son['sonuc'])} · "
+                       f"{KURALLAR[son['sonuc'][0][0]]['oneri']}")
+        else:
+            st.success("Kalite: açık uyarı yok.")
+        if son and son["cpk"] < CPK_SINIR and son["g"] >= 8:
+            st.error(f"Kalite: K6 · süreç yetersiz (Cpk {son['cpk']:.2f}).")
+        st.caption(f"Karar bekleyen öneri sayısı: {len(bekleyen)}")
+        r = st.session_state.risk
+        if r:
+            st.info(f"CNC: arıza olasılığı %{str(round(r['p'], 1)).replace('.', ',')} ({r['renk']}).")
+        st.markdown("**Makineye göre OEE**")
+        st.dataframe((v.groupby("makine").OEE.mean() * 100).round(1).rename("OEE (%)"), width="stretch")
+
+
+# ---------------------------------------------------------------------------
+# SAYFA 4: CNC ARIZA RİSKİ (MLP, Adım 3 ile aynı ayarlar)
+# ---------------------------------------------------------------------------
+SENSOR = ["Air temperature [K]", "Process temperature [K]", "Rotational speed [rpm]", "Torque [Nm]", "Tool wear [min]"]
+
+
+@st.cache_resource(show_spinner="Arıza modeli eğitiliyor (ilk açılışta yaklaşık 15 saniye)...")
+def model_egit():
+    from sklearn.model_selection import train_test_split
+    from sklearn.neural_network import MLPClassifier
+    from sklearn.preprocessing import MinMaxScaler
+    veri = pd.read_csv(KLASOR / "ai4i2020.csv")
+    X = pd.concat([veri[SENSOR], pd.get_dummies(veri["Type"], prefix="Tip").astype(int)], axis=1)
+    y = veri["Machine failure"]
+    X_e, X_t, y_e, y_t = train_test_split(X, y, test_size=0.2, stratify=y, random_state=42)
+    olcek = MinMaxScaler().fit(X_e)
+    A_e, A_t = olcek.transform(X_e), olcek.transform(X_t)
+    rng = np.random.RandomState(42)
+    ariza, normal = np.where(y_e.values == 1)[0], np.where(y_e.values == 0)[0]
+    sira = np.concatenate([normal, ariza, rng.choice(ariza, len(normal) - len(ariza), replace=True)])
+    model = MLPClassifier(hidden_layer_sizes=(16, 8), activation="logistic", max_iter=1000,
+                          random_state=42).fit(A_e[sira], y_e.values[sira])
+    p = model.predict_proba(A_t)[:, 1]
+    yakalama = float((p[y_t.values == 1] >= 0.30).mean())
+    return model, olcek, list(X.columns), yakalama
+
+
+ORNEK_DURUM = {
+    "Örnek 1 (test verisinden, düşük risk)": (297.5, 308.1, 1907, 23.5, 125, "M"),
+    "Örnek 2 (test verisinden, orta risk)": (301.4, 310.0, 1689, 32.1, 207, "M"),
+    "Örnek 3 (test verisinden, yüksek risk)": (302.8, 312.4, 1411, 53.8, 246, "H"),
+}
+
+
+def ornek_risk():
+    d = ORNEK_DURUM[st.session_state.ornek_sec]
+    for k, val in zip(["hava", "islem", "hiz", "tork", "asinma", "tip"], d):
+        st.session_state[k] = val
+
+
+def risk_karar(karar, gerekce=""):
+    r = st.session_state.risk
+    st.session_state.risk_kayit.insert(0, {"Olasılık (%)": round(r["p"], 1), "Renk": r["renk"], "Karar": karar,
+                                           "Kim": st.session_state.rol, "Gerekçe": gerekce})
+    r["karar"] = karar
+
+
+def sayfa_risk():
+    st.title("Kalıphane CNC tezgâhı · arıza riski")
+    st.caption("Bakım sorumlusu sensör değerlerini girer. Sinir ağı (MLP) arıza olasılığını verir; arıza türünü tahmin etmez.")
+    model, olcek, kolonlar, yakalama = model_egit()
+
+    if "hava" not in st.session_state:
+        st.session_state.ornek_sec = list(ORNEK_DURUM)[2]
+        ornek_risk()
+
+    c1, c2 = st.columns([1, 1.2], gap="large")
+    with c1, st.container(border=True):
+        st.subheader("Sensör değerleri")
+        st.selectbox("Hazır örnek getir", list(ORNEK_DURUM), key="ornek_sec", on_change=ornek_risk)
+        a, b = st.columns(2)
+        a.number_input("Hava sıcaklığı (K)", 290.0, 310.0, key="hava", step=0.1)
+        b.number_input("İşlem sıcaklığı (K)", 300.0, 320.0, key="islem", step=0.1)
+        a.number_input("Dönüş hızı (rpm)", 1000, 3000, key="hiz", step=10)
+        b.number_input("Tork (Nm)", 0.0, 80.0, key="tork", step=0.1)
+        a.number_input("Takım aşınması (dk)", 0, 260, key="asinma", step=1)
+        b.selectbox("Ürün tipi", ["L", "M", "H"], key="tip", help="L: düşük, M: orta, H: yüksek kalite sınıfı")
+        hesapla = st.button("Riski hesapla", type="primary", width="stretch")
+
+    if hesapla:
+        satir = pd.DataFrame([[st.session_state.hava, st.session_state.islem, st.session_state.hiz,
+                               st.session_state.tork, st.session_state.asinma,
+                               int(st.session_state.tip == "H"), int(st.session_state.tip == "L"),
+                               int(st.session_state.tip == "M")]], columns=kolonlar)
+        p = float(model.predict_proba(olcek.transform(satir))[0, 1]) * 100
+        renk = "Kırmızı" if p >= 70 else "Sarı" if p >= 30 else "Yeşil"
+        st.session_state.risk = dict(p=p, renk=renk, karar=None)
+
+    with c2, st.container(border=True):
+        st.subheader("Sonuç ve karar")
+        r = st.session_state.risk
+        if not r:
+            st.info("Değerleri girip **Riski hesapla**'ya bas.")
+        else:
+            oneri = {"Kırmızı": "Bakım planla", "Sarı": "İzlemeye al", "Yeşil": "Normal çalışmaya devam"}[r["renk"]]
+            renk_kodu = {"Kırmızı": "#e8251a", "Sarı": "#f2a900", "Yeşil": "#1f9d55"}[r["renk"]]
+            yazi = "#111" if r["renk"] == "Sarı" else "#fff"
+            st.markdown(f"""<div style="background:{renk_kodu};color:{yazi};border-radius:12px;padding:18px 20px">
+                <div>Arıza olasılığı</div><div style="font-size:52px;font-weight:700;line-height:1.1">%{str(round(r['p'], 1)).replace('.', ',')}</div>
+                <div style="font-weight:600">{r['renk']} · Sistemin önerisi: {oneri}</div></div>""", unsafe_allow_html=True)
+            st.caption("Eşikler: %30 altı yeşil, %30–70 sarı, %70 üstü kırmızı. "
+                       f"Model, hiç görmediği test verisinde arızaların %{yakalama*100:.0f}'ünü sarı veya kırmızı işaretledi.")
+            if r.get("karar"):
+                st.success(f"Kaydedildi: **{r['karar']}**.")
+            elif st.session_state.rol != "Bakım sorumlusu":
+                st.info("Bu kararı **Bakım sorumlusu** verir. Soldaki menüden rolü değiştir.")
+            else:
+                b1, b2 = st.columns(2)
+                b1.button("🔧 Bakım planla", on_click=risk_karar, args=("Bakım planla",), width="stretch")
+                b2.button("⏸ Ertele", on_click=risk_karar, args=("Ertele",), width="stretch")
+                g = st.text_area("Reddetmek için gerekçe (zorunlu)", key="risk_gerekce",
+                                 placeholder="Örneğin: takım dün değişti, aşınma değeri eski")
+                st.button("✖ Reddet", on_click=risk_karar, args=("Reddet", g.strip()), disabled=len(g.strip()) < 3,
+                          width="stretch")
+    if st.session_state.risk_kayit:
+        st.subheader("Bakım karar kaydı")
+        st.dataframe(pd.DataFrame(st.session_state.risk_kayit), hide_index=True, width="stretch")
+
+
+# ---------------------------------------------------------------------------
+# GEZİNME
+# ---------------------------------------------------------------------------
+kenar()
+sayfa = st.navigation([
+    st.Page(sayfa_kalite, title="Kalite kontrol (uzman sistem)", icon="🔍", default=True),
+    st.Page(sayfa_vardiya, title="Vardiya kaydı", icon="📝", url_path="vardiya"),
+    st.Page(sayfa_panel, title="Yönetim paneli", icon="📊", url_path="panel"),
+    st.Page(sayfa_risk, title="CNC arıza riski", icon="⚙️", url_path="risk"),
+])
+sayfa.run()

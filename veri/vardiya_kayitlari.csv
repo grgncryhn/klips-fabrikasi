@@ -1,0 +1,181 @@
+tarih,vardiya,makine,planlanan,durus,neden,uretilen,hatali,ideal_hiz
+2026-11-02,Sabah,Enjeksiyon-1,480,89,Arıza,3172,173,10
+2026-11-02,Sabah,Enjeksiyon-2,480,161,Malzeme bekleme,2668,175,10
+2026-11-02,Akşam,Enjeksiyon-1,480,87,Arıza,3245,210,10
+2026-11-02,Akşam,Enjeksiyon-2,480,104,Arıza,2944,237,10
+2026-11-02,Gece,Enjeksiyon-1,480,103,Malzeme bekleme,3338,80,10
+2026-11-02,Gece,Enjeksiyon-2,480,107,Malzeme bekleme,3000,151,10
+2026-11-03,Sabah,Enjeksiyon-1,480,125,Arıza,2868,81,10
+2026-11-03,Sabah,Enjeksiyon-2,480,143,Kalıp değişimi,2859,259,10
+2026-11-03,Akşam,Enjeksiyon-1,480,30,Arıza,3553,340,10
+2026-11-03,Akşam,Enjeksiyon-2,480,83,Kalıp değişimi,3423,274,10
+2026-11-03,Gece,Enjeksiyon-1,480,91,Arıza,3132,195,10
+2026-11-03,Gece,Enjeksiyon-2,480,118,Arıza,3086,156,10
+2026-11-04,Sabah,Enjeksiyon-1,480,73,Arıza,3191,179,10
+2026-11-04,Sabah,Enjeksiyon-2,480,131,Ayar,2718,223,10
+2026-11-04,Akşam,Enjeksiyon-1,480,121,Arıza,3199,333,10
+2026-11-04,Akşam,Enjeksiyon-2,480,177,Kalıp değişimi,2269,161,10
+2026-11-04,Gece,Enjeksiyon-1,480,128,Arıza,2632,114,10
+2026-11-04,Gece,Enjeksiyon-2,480,111,Arıza,3132,43,10
+2026-11-05,Sabah,Enjeksiyon-1,480,116,Malzeme bekleme,2873,274,10
+2026-11-05,Sabah,Enjeksiyon-2,480,152,Kalıp değişimi,2678,121,10
+2026-11-05,Akşam,Enjeksiyon-1,480,69,Kalıp değişimi,3309,146,10
+2026-11-05,Akşam,Enjeksiyon-2,480,83,Arıza,3492,211,10
+2026-11-05,Gece,Enjeksiyon-1,480,104,Arıza,3114,264,10
+2026-11-05,Gece,Enjeksiyon-2,480,60,Kalıp değişimi,3633,191,10
+2026-11-06,Sabah,Enjeksiyon-1,480,137,Ayar,2807,163,10
+2026-11-06,Sabah,Enjeksiyon-2,480,100,Malzeme bekleme,3017,250,10
+2026-11-06,Akşam,Enjeksiyon-1,480,89,Arıza,3484,280,10
+2026-11-06,Akşam,Enjeksiyon-2,480,120,Ayar,3052,217,10
+2026-11-06,Gece,Enjeksiyon-1,480,73,Ayar,3336,162,10
+2026-11-06,Gece,Enjeksiyon-2,480,83,Kalıp değişimi,3166,214,10
+2026-11-07,Sabah,Enjeksiyon-1,480,98,Malzeme bekleme,2895,176,10
+2026-11-07,Sabah,Enjeksiyon-2,480,104,Arıza,3512,191,10
+2026-11-07,Akşam,Enjeksiyon-1,480,142,Arıza,2551,56,10
+2026-11-07,Akşam,Enjeksiyon-2,480,130,Ayar,3043,147,10
+2026-11-07,Gece,Enjeksiyon-1,480,148,Malzeme bekleme,2840,126,10
+2026-11-07,Gece,Enjeksiyon-2,480,133,Kalıp değişimi,2812,56,10
+2026-11-08,Sabah,Enjeksiyon-1,480,73,Kalıp değişimi,3402,210,10
+2026-11-08,Sabah,Enjeksiyon-2,480,81,Arıza,3560,217,10
+2026-11-08,Akşam,Enjeksiyon-1,480,55,Arıza,3582,205,10
+2026-11-08,Akşam,Enjeksiyon-2,480,136,Kalıp değişimi,2835,131,10
+2026-11-08,Gece,Enjeksiyon-1,480,139,Arıza,2900,79,10
+2026-11-08,Gece,Enjeksiyon-2,480,66,Arıza,3417,104,10
+2026-11-09,Sabah,Enjeksiyon-1,480,99,Ayar,3223,260,10
+2026-11-09,Sabah,Enjeksiyon-2,480,87,Malzeme bekleme,3267,236,10
+2026-11-09,Akşam,Enjeksiyon-1,480,125,Kalıp değişimi,3018,277,10
+2026-11-09,Akşam,Enjeksiyon-2,480,116,Malzeme bekleme,3067,187,10
+2026-11-09,Gece,Enjeksiyon-1,480,68,Ayar,3486,209,10
+2026-11-09,Gece,Enjeksiyon-2,480,127,Kalıp değişimi,2768,145,10
+2026-11-10,Sabah,Enjeksiyon-1,480,95,Kalıp değişimi,3593,158,10
+2026-11-10,Sabah,Enjeksiyon-2,480,71,Arıza,3742,226,10
+2026-11-10,Akşam,Enjeksiyon-1,480,173,Malzeme bekleme,2449,119,10
+2026-11-10,Akşam,Enjeksiyon-2,480,139,Arıza,2748,154,10
+2026-11-10,Gece,Enjeksiyon-1,480,30,Arıza,4140,230,10
+2026-11-10,Gece,Enjeksiyon-2,480,67,Kalıp değişimi,4006,311,10
+2026-11-11,Sabah,Enjeksiyon-1,480,42,Arıza,3471,262,10
+2026-11-11,Sabah,Enjeksiyon-2,480,193,Kalıp değişimi,2123,146,10
+2026-11-11,Akşam,Enjeksiyon-1,480,138,Kalıp değişimi,2884,153,10
+2026-11-11,Akşam,Enjeksiyon-2,480,88,Ayar,3324,179,10
+2026-11-11,Gece,Enjeksiyon-1,480,51,Arıza,3336,98,10
+2026-11-11,Gece,Enjeksiyon-2,480,155,Arıza,2477,188,10
+2026-11-12,Sabah,Enjeksiyon-1,480,54,Kalıp değişimi,3630,173,10
+2026-11-12,Sabah,Enjeksiyon-2,480,95,Malzeme bekleme,3170,127,10
+2026-11-12,Akşam,Enjeksiyon-1,480,81,Arıza,3123,188,10
+2026-11-12,Akşam,Enjeksiyon-2,480,91,Kalıp değişimi,3773,229,10
+2026-11-12,Gece,Enjeksiyon-1,480,116,Arıza,3040,68,10
+2026-11-12,Gece,Enjeksiyon-2,480,75,Ayar,3240,167,10
+2026-11-13,Sabah,Enjeksiyon-1,480,122,Kalıp değişimi,2694,84,10
+2026-11-13,Sabah,Enjeksiyon-2,480,100,Arıza,3181,240,10
+2026-11-13,Akşam,Enjeksiyon-1,480,52,Arıza,3076,163,10
+2026-11-13,Akşam,Enjeksiyon-2,480,116,Kalıp değişimi,2950,98,10
+2026-11-13,Gece,Enjeksiyon-1,480,90,Kalıp değişimi,3069,191,10
+2026-11-13,Gece,Enjeksiyon-2,480,145,Ayar,2788,188,10
+2026-11-14,Sabah,Enjeksiyon-1,480,70,Arıza,3438,194,10
+2026-11-14,Sabah,Enjeksiyon-2,480,55,Arıza,3470,296,10
+2026-11-14,Akşam,Enjeksiyon-1,480,90,Arıza,3209,90,10
+2026-11-14,Akşam,Enjeksiyon-2,480,54,Kalıp değişimi,3635,301,10
+2026-11-14,Gece,Enjeksiyon-1,480,105,Arıza,3153,99,10
+2026-11-14,Gece,Enjeksiyon-2,480,67,Ayar,3500,239,10
+2026-11-15,Sabah,Enjeksiyon-1,480,95,Malzeme bekleme,3246,146,10
+2026-11-15,Sabah,Enjeksiyon-2,480,81,Kalıp değişimi,3531,78,10
+2026-11-15,Akşam,Enjeksiyon-1,480,158,Malzeme bekleme,2309,131,10
+2026-11-15,Akşam,Enjeksiyon-2,480,99,Malzeme bekleme,2906,58,10
+2026-11-15,Gece,Enjeksiyon-1,480,117,Malzeme bekleme,2633,168,10
+2026-11-15,Gece,Enjeksiyon-2,480,166,Arıza,2790,247,10
+2026-11-16,Sabah,Enjeksiyon-1,480,106,Kalıp değişimi,3406,246,10
+2026-11-16,Sabah,Enjeksiyon-2,480,163,Arıza,2702,157,10
+2026-11-16,Akşam,Enjeksiyon-1,480,61,Ayar,3804,249,10
+2026-11-16,Akşam,Enjeksiyon-2,480,154,Arıza,2873,181,10
+2026-11-16,Gece,Enjeksiyon-1,480,111,Ayar,2991,113,10
+2026-11-16,Gece,Enjeksiyon-2,480,185,Arıza,2541,119,10
+2026-11-17,Sabah,Enjeksiyon-1,480,90,Kalıp değişimi,3030,242,10
+2026-11-17,Sabah,Enjeksiyon-2,480,102,Kalıp değişimi,3090,89,10
+2026-11-17,Akşam,Enjeksiyon-1,480,174,Kalıp değişimi,2512,167,10
+2026-11-17,Akşam,Enjeksiyon-2,480,48,Malzeme bekleme,3488,190,10
+2026-11-17,Gece,Enjeksiyon-1,480,78,Arıza,3141,131,10
+2026-11-17,Gece,Enjeksiyon-2,480,59,Arıza,3373,138,10
+2026-11-18,Sabah,Enjeksiyon-1,480,71,Arıza,3452,352,10
+2026-11-18,Sabah,Enjeksiyon-2,480,144,Malzeme bekleme,2945,224,10
+2026-11-18,Akşam,Enjeksiyon-1,480,81,Arıza,3510,228,10
+2026-11-18,Akşam,Enjeksiyon-2,480,141,Kalıp değişimi,2672,210,10
+2026-11-18,Gece,Enjeksiyon-1,480,72,Kalıp değişimi,3395,106,10
+2026-11-18,Gece,Enjeksiyon-2,480,68,Arıza,3592,172,10
+2026-11-19,Sabah,Enjeksiyon-1,480,73,Malzeme bekleme,3201,192,10
+2026-11-19,Sabah,Enjeksiyon-2,480,52,Arıza,3524,197,10
+2026-11-19,Akşam,Enjeksiyon-1,480,96,Malzeme bekleme,3366,140,10
+2026-11-19,Akşam,Enjeksiyon-2,480,120,Kalıp değişimi,3047,95,10
+2026-11-19,Gece,Enjeksiyon-1,480,68,Malzeme bekleme,3383,91,10
+2026-11-19,Gece,Enjeksiyon-2,480,107,Malzeme bekleme,3212,151,10
+2026-11-20,Sabah,Enjeksiyon-1,480,134,Kalıp değişimi,3226,148,10
+2026-11-20,Sabah,Enjeksiyon-2,480,113,Malzeme bekleme,2691,136,10
+2026-11-20,Akşam,Enjeksiyon-1,480,43,Kalıp değişimi,3019,61,10
+2026-11-20,Akşam,Enjeksiyon-2,480,82,Kalıp değişimi,3218,268,10
+2026-11-20,Gece,Enjeksiyon-1,480,116,Ayar,2784,170,10
+2026-11-20,Gece,Enjeksiyon-2,480,65,Arıza,3408,108,10
+2026-11-21,Sabah,Enjeksiyon-1,480,99,Kalıp değişimi,2894,178,10
+2026-11-21,Sabah,Enjeksiyon-2,480,118,Arıza,2946,126,10
+2026-11-21,Akşam,Enjeksiyon-1,480,76,Arıza,3285,233,10
+2026-11-21,Akşam,Enjeksiyon-2,480,53,Arıza,3278,152,10
+2026-11-21,Gece,Enjeksiyon-1,480,74,Kalıp değişimi,3398,130,10
+2026-11-21,Gece,Enjeksiyon-2,480,78,Malzeme bekleme,3509,305,10
+2026-11-22,Sabah,Enjeksiyon-1,480,92,Arıza,3196,190,10
+2026-11-22,Sabah,Enjeksiyon-2,480,36,Ayar,3319,146,10
+2026-11-22,Akşam,Enjeksiyon-1,480,49,Arıza,3450,193,10
+2026-11-22,Akşam,Enjeksiyon-2,480,141,Arıza,2648,91,10
+2026-11-22,Gece,Enjeksiyon-1,480,77,Kalıp değişimi,3373,137,10
+2026-11-22,Gece,Enjeksiyon-2,480,140,Arıza,2615,116,10
+2026-11-23,Sabah,Enjeksiyon-1,480,144,Arıza,2796,186,10
+2026-11-23,Sabah,Enjeksiyon-2,480,107,Arıza,3098,133,10
+2026-11-23,Akşam,Enjeksiyon-1,480,97,Malzeme bekleme,2954,156,10
+2026-11-23,Akşam,Enjeksiyon-2,480,81,Arıza,3518,201,10
+2026-11-23,Gece,Enjeksiyon-1,480,127,Malzeme bekleme,2894,158,10
+2026-11-23,Gece,Enjeksiyon-2,480,55,Malzeme bekleme,3619,233,10
+2026-11-24,Sabah,Enjeksiyon-1,480,114,Arıza,3014,219,10
+2026-11-24,Sabah,Enjeksiyon-2,480,65,Arıza,3292,305,10
+2026-11-24,Akşam,Enjeksiyon-1,480,118,Malzeme bekleme,3183,103,10
+2026-11-24,Akşam,Enjeksiyon-2,480,147,Ayar,2760,158,10
+2026-11-24,Gece,Enjeksiyon-1,480,75,Ayar,3602,308,10
+2026-11-24,Gece,Enjeksiyon-2,480,138,Arıza,2716,235,10
+2026-11-25,Sabah,Enjeksiyon-1,480,143,Ayar,2936,201,10
+2026-11-25,Sabah,Enjeksiyon-2,480,94,Ayar,3201,250,10
+2026-11-25,Akşam,Enjeksiyon-1,480,64,Kalıp değişimi,3498,284,10
+2026-11-25,Akşam,Enjeksiyon-2,480,162,Malzeme bekleme,2926,84,10
+2026-11-25,Gece,Enjeksiyon-1,480,51,Malzeme bekleme,3214,289,10
+2026-11-25,Gece,Enjeksiyon-2,480,127,Ayar,2854,69,10
+2026-11-26,Sabah,Enjeksiyon-1,480,55,Kalıp değişimi,3426,213,10
+2026-11-26,Sabah,Enjeksiyon-2,480,77,Ayar,3346,226,10
+2026-11-26,Akşam,Enjeksiyon-1,480,114,Kalıp değişimi,2908,219,10
+2026-11-26,Akşam,Enjeksiyon-2,480,83,Arıza,3329,234,10
+2026-11-26,Gece,Enjeksiyon-1,480,109,Arıza,3364,126,10
+2026-11-26,Gece,Enjeksiyon-2,480,67,Arıza,3887,222,10
+2026-11-27,Sabah,Enjeksiyon-1,480,142,Kalıp değişimi,2909,170,10
+2026-11-27,Sabah,Enjeksiyon-2,480,51,Kalıp değişimi,3137,182,10
+2026-11-27,Akşam,Enjeksiyon-1,480,115,Malzeme bekleme,3064,212,10
+2026-11-27,Akşam,Enjeksiyon-2,480,148,Kalıp değişimi,2550,164,10
+2026-11-27,Gece,Enjeksiyon-1,480,94,Malzeme bekleme,2992,186,10
+2026-11-27,Gece,Enjeksiyon-2,480,131,Arıza,2892,147,10
+2026-11-28,Sabah,Enjeksiyon-1,480,37,Arıza,3548,196,10
+2026-11-28,Sabah,Enjeksiyon-2,480,144,Malzeme bekleme,2957,188,10
+2026-11-28,Akşam,Enjeksiyon-1,480,91,Arıza,3277,191,10
+2026-11-28,Akşam,Enjeksiyon-2,480,126,Arıza,2764,176,10
+2026-11-28,Gece,Enjeksiyon-1,480,138,Malzeme bekleme,2769,88,10
+2026-11-28,Gece,Enjeksiyon-2,480,155,Kalıp değişimi,2812,222,10
+2026-11-29,Sabah,Enjeksiyon-1,480,57,Arıza,3512,53,10
+2026-11-29,Sabah,Enjeksiyon-2,480,131,Kalıp değişimi,2939,230,10
+2026-11-29,Akşam,Enjeksiyon-1,480,139,Arıza,2904,131,10
+2026-11-29,Akşam,Enjeksiyon-2,480,141,Arıza,2864,173,10
+2026-11-29,Gece,Enjeksiyon-1,480,99,Malzeme bekleme,2865,162,10
+2026-11-29,Gece,Enjeksiyon-2,480,147,Kalıp değişimi,2421,112,10
+2026-11-30,Sabah,Enjeksiyon-1,480,124,Kalıp değişimi,2909,249,10
+2026-11-30,Sabah,Enjeksiyon-2,480,68,Ayar,3415,160,10
+2026-11-30,Akşam,Enjeksiyon-1,480,84,Arıza,3149,185,10
+2026-11-30,Akşam,Enjeksiyon-2,480,106,Kalıp değişimi,2937,204,10
+2026-11-30,Gece,Enjeksiyon-1,480,101,Malzeme bekleme,3402,304,10
+2026-11-30,Gece,Enjeksiyon-2,480,120,Ayar,3011,263,10
+2026-12-01,Sabah,Enjeksiyon-1,480,51,Kalıp değişimi,3093,272,10
+2026-12-01,Sabah,Enjeksiyon-2,480,91,Ayar,3224,216,10
+2026-12-01,Akşam,Enjeksiyon-1,480,110,Malzeme bekleme,3171,238,10
+2026-12-01,Akşam,Enjeksiyon-2,480,92,Arıza,3068,273,10
+2026-12-01,Gece,Enjeksiyon-1,480,133,Kalıp değişimi,2773,153,10
+2026-12-01,Gece,Enjeksiyon-2,480,109,Kalıp değişimi,2980,139,10
