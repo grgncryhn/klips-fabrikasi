@@ -136,12 +136,21 @@ def saat_of(g):
     return SAATLER[g - 1] if g <= len(SAATLER) else f"{(7 + g) % 24:02d}:00"
 
 
-def ornegi_doldur():
-    st.session_state.giris_hatasi = []
-    g = len(st.session_state.gruplar) + 1
+def ornek_olcum(g):
+    """Grup g için örnek 5 tartım. İlk 25 grup veri dosyasından gelir. Dosya bitince aynı makinenin
+    kontrol altındaki hâline (merkez çizgisi ve kendi dağılımı) uygun yeni tartımlar üretilir."""
     if g <= len(ornek()):
-        for i in range(5):
-            st.session_state[f"w{i}"] = ornek()[g - 1][i]
+        return ornek()[g - 1]
+    L = lim()
+    rng = np.random.default_rng(1000 * (1 + list(MAKINE_DOSYA).index(st.session_state.makine)) + g)
+    return [round(float(v), 3) for v in rng.normal(L["CL"], L["SIGMA"], 5)]
+
+
+def ornegi_doldur():
+    st.session_state.giris_hatasi = None
+    g = len(st.session_state.gruplar) + 1
+    for i, v in enumerate(ornek_olcum(g)):
+        st.session_state[f"w{i}"] = v
 
 
 def sifirla():
@@ -182,8 +191,8 @@ def kenar():
         st.selectbox("Giriş yapan rol", ["Operatör", "Kalite sorumlusu", "Bakım sorumlusu", "Yönetici"], key="rol")
         st.selectbox("Makine", list(MAKINE_DOSYA), key="makine", on_change=makine_degisti,
                      help="Kontrol grafiği ve limitler bu makinenin verisinden hesaplanır.")
-        st.markdown("**Dönüşüm durumu**")
-        st.markdown("Aşama 1: dijital veri (tamamlandı)  \nAşama 2: kalite uzman sistemi (tamamlandı)  \nAşama 3: arıza riski tahmini (tamamlandı)")
+        st.success("**Dijital dönüşüm tamamlandı (18 ay)**  \nBu ekranlar şirketin dönüşüm sonrası günlük kullandığı sistemdir.")
+        st.markdown("Aşama 1: kağıttan dijital veriye  \nAşama 2: kalite uzman sistemi  \nAşama 3: arıza riski tahmini")
         st.divider()
         st.button("Sıfırla", on_click=sifirla, width="stretch")
         st.caption("Veriler sentetiktir (Adım 1). Arıza modeli AI4I 2020 verisiyle eğitildi (Adım 3).")
@@ -196,11 +205,16 @@ MANTIKLI = (11.0, 13.0)   # bir klipsin olabileceği ağırlık aralığı (g); 
 
 
 def kural_calistir():
-    w = [float(st.session_state[f"w{i}"]) for i in range(5)]
-    hatali = [i + 1 for i, v in enumerate(w) if not MANTIKLI[0] <= v <= MANTIKLI[1]]
-    st.session_state.giris_hatasi = hatali
-    if hatali:
+    ham = [st.session_state[f"w{i}"] for i in range(5)]
+    bos = [i + 1 for i, v in enumerate(ham) if v is None]
+    if bos:
+        st.session_state.giris_hatasi = ("bos", bos)
         return                # kurallar çalışmaz, grup kaydedilmez
+    w = [float(v) for v in ham]
+    hatali = [i + 1 for i, v in enumerate(w) if not MANTIKLI[0] <= v <= MANTIKLI[1]]
+    if hatali:
+        st.session_state.giris_hatasi = ("hatali", hatali)
+        return
     st.session_state.gruplar.append(w)
     g = len(st.session_state.gruplar)
     sonuc, cpk, x, r = cikarim(st.session_state.gruplar, lim())
@@ -254,17 +268,25 @@ def sayfa_kalite():
         with st.form("olcum"):
             a, b = st.columns(2)
             for i in range(5):
-                (a if i % 2 == 0 else b).number_input(f"Klips {i+1} (g)", key=f"w{i}", min_value=0.0,
-                                                      max_value=1000.0, step=0.001, format="%.3f")
+                (a if i % 2 == 0 else b).number_input(f"Klips {i+1} (g)", key=f"w{i}", value=None, min_value=0.0,
+                                                      max_value=1000.0, step=0.001, format="%.3f",
+                                                      placeholder="örn. 12,000")
             st.form_submit_button("Kuralları çalıştır", type="primary", on_click=kural_calistir,
                                   width="stretch")
-        if st.session_state.get("giris_hatasi"):
-            kutular = ", ".join(f"Klips {i}" for i in st.session_state.giris_hatasi)
-            st.error(f"**{kutular}:** Bu değer bir klips ağırlığı olamaz. Büyük ihtimalle yazım hatası: "
-                     f"klipsi tekrar tartıp doğru değeri girin. Kurallar çalıştırılmadı.")
-        st.button("Örnek ölçümü doldur", on_click=ornegi_doldur, width="stretch",
-                  disabled=g_sonraki > len(ornek()),
-                  help="Adım 1'deki örnek fabrika verisinden bu saatin gerçek ölçümlerini getirir.")
+        hata = st.session_state.get("giris_hatasi")
+        if hata:
+            tur, liste = hata
+            kutular = ", ".join(f"Klips {i}" for i in liste)
+            if tur == "bos":
+                st.warning(f"**{kutular} boş.** 5 tartımın hepsini girin. Kurallar çalıştırılmadı.")
+            else:
+                st.error(f"**{kutular}:** Bu değer bir klips ağırlığı olamaz. Büyük ihtimalle yazım hatası: "
+                         f"klipsi tekrar tartıp doğru değeri girin. Kurallar çalıştırılmadı.")
+        st.button("Örnek ölçümü doldur", on_click=ornegi_doldur, width="stretch")
+        st.caption("**Kuralları çalıştır:** kutulardaki 5 tartımı uzman sisteme verir; kurallar kontrol edilir ve "
+                   "nokta grafiğe eklenir.  \n**Örnek ölçümü doldur:** sunumda elle yazmamak için bu saatin örnek "
+                   "tartımlarını kutulara yazar (ilk 25 saat veri dosyasından, sonrası makinenin normal "
+                   "dağılımından üretilir).")
         son = st.session_state.son
         if son:
             st.markdown(f"Son girilen grup **{son['g']}**  \nOrtalama **{g3(son['x'])} g** · Açıklık (R) **{g3(son['r'])} g**")
