@@ -143,9 +143,9 @@ if "gruplar" not in st.session_state:
 def kenar():
     with st.sidebar:
         st.selectbox("Giriş yapan rol", ["Operatör", "Kalite sorumlusu", "Bakım sorumlusu", "Yönetici"], key="rol")
-        st.selectbox("Makine", ["Enjeksiyon-1"], key="makine", help="Pilot makine: uzman sistem önce burada deneniyor.")
+        st.selectbox("Makine", ["Enjeksiyon-1"], key="makine", help="Kontrol grafiği ve limitler bu makinenin verisinden hesaplanır.")
         st.markdown("**Dönüşüm durumu**")
-        st.markdown("Aşama 1: dijital veri (tamam)  \nAşama 2: uzman sistem (pilot)  \nAşama 3: veri birikiyor")
+        st.markdown("Aşama 1: dijital veri (tamamlandı)  \nAşama 2: kalite uzman sistemi (tamamlandı)  \nAşama 3: arıza riski tahmini (tamamlandı)")
         st.divider()
         st.button("Gösterimi baştan başlat", on_click=sifirla, width="stretch")
         st.caption("Veriler sentetiktir (Adım 1). Arıza modeli AI4I 2020 verisiyle eğitildi (Adım 3).")
@@ -345,7 +345,7 @@ def sayfa_panel():
         fig.update_layout(height=280, margin=dict(l=10, r=40, t=10, b=30), xaxis_title="Toplam süre (dk)", xaxis_range=[0, d.max() * 1.18],
                           plot_bgcolor="white")
         st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
-        st.caption("En büyük kayıp arıza: Aşama 3'teki arıza riski modelinin gerekçesi.")
+        st.caption("En büyük kayıp arıza: bu yüzden CNC arıza riski modeli kuruldu.")
     with c2, st.container(border=True):
         st.subheader("Açık uyarılar")
         son = st.session_state.son
@@ -414,7 +414,8 @@ def risk_karar(karar, gerekce=""):
 
 def sayfa_risk():
     st.title("Kalıphane CNC tezgâhı · arıza riski")
-    st.caption("Bakım sorumlusu sensör değerlerini girer. Sinir ağı (MLP) arıza olasılığını verir; arıza türünü tahmin etmez.")
+    st.caption("Sensör değerleri tezgâhtan otomatik gelir; gösterim için hazır örnek seçilebilir veya değerler elle değiştirilebilir. "
+               "Sinir ağı (MLP) arıza olasılığını verir; arıza türünü tahmin etmez. Son kararı bakım sorumlusu verir.")
     model, olcek, kolonlar, yakalama = model_egit()
 
     if "hava" not in st.session_state:
