@@ -283,10 +283,6 @@ def sayfa_kalite():
                 st.error(f"**{kutular}:** Bu değer bir klips ağırlığı olamaz. Büyük ihtimalle yazım hatası: "
                          f"klipsi tekrar tartıp doğru değeri girin. Kurallar çalıştırılmadı.")
         st.button("Örnek ölçümü doldur", on_click=ornegi_doldur, width="stretch")
-        st.caption("**Kuralları çalıştır:** kutulardaki 5 tartımı uzman sisteme verir; kurallar kontrol edilir ve "
-                   "nokta grafiğe eklenir.  \n**Örnek ölçümü doldur:** sunumda elle yazmamak için bu saatin örnek "
-                   "tartımlarını kutulara yazar (ilk 25 saat veri dosyasından, sonrası makinenin normal "
-                   "dağılımından üretilir).")
         son = st.session_state.son
         if son:
             st.markdown(f"Son girilen grup **{son['g']}**  \nOrtalama **{g3(son['x'])} g** · Açıklık (R) **{g3(son['r'])} g**")
@@ -481,10 +477,18 @@ def model_egit():
     return model, olcek, list(X.columns), yakalama
 
 
+# Hepsi modelin eğitimde görmediği test verisinden (AI4I 2020). Parantezdeki not: o satırda gerçekte arıza olmuş mu.
 ORNEK_DURUM = {
-    "Örnek 1 (test verisinden, düşük risk)": (297.5, 308.1, 1907, 23.5, 125, "M"),
-    "Örnek 2 (test verisinden, orta risk)": (301.4, 310.0, 1689, 32.1, 207, "M"),
-    "Örnek 3 (test verisinden, yüksek risk)": (302.8, 312.4, 1411, 53.8, 246, "H"),
+    "Örnek 1 · düşük risk (gerçekte arıza yok)": (297.5, 308.1, 1907, 23.5, 125, "M"),
+    "Örnek 2 · düşük risk (gerçekte arıza yok)": (301.6, 310.6, 1621, 33.7, 137, "L"),
+    "Örnek 3 · düşük risk (gerçekte arıza VAR: model kaçırdı)": (297.8, 308.9, 1871, 25.6, 200, "L"),
+    "Örnek 4 · orta risk (gerçekte arıza yok)": (301.4, 310.0, 1689, 32.1, 207, "M"),
+    "Örnek 5 · orta risk (gerçekte arıza yok)": (297.4, 308.8, 1359, 48.7, 220, "M"),
+    "Örnek 6 · orta risk (gerçekte arıza VAR)": (302.2, 311.3, 1530, 37.3, 207, "L"),
+    "Örnek 7 · orta risk (gerçekte arıza VAR)": (302.1, 310.7, 1376, 46.3, 210, "M"),
+    "Örnek 8 · yüksek risk (gerçekte arıza VAR)": (302.8, 312.4, 1411, 53.8, 246, "H"),
+    "Örnek 9 · yüksek risk (gerçekte arıza VAR)": (301.7, 309.8, 1284, 68.2, 111, "M"),
+    "Örnek 10 · yüksek risk (gerçekte arıza yok: yanlış alarm)": (303.5, 312.9, 1275, 64.4, 113, "L"),
 }
 
 
@@ -508,7 +512,7 @@ def sayfa_risk():
     model, olcek, kolonlar, yakalama = model_egit()
 
     if "hava" not in st.session_state:
-        st.session_state.ornek_sec = list(ORNEK_DURUM)[2]
+        st.session_state.ornek_sec = list(ORNEK_DURUM)[7]
         ornek_risk()
 
     c1, c2 = st.columns([1, 1.2], gap="large")
