@@ -21,7 +21,7 @@ import streamlit as st
 
 KLASOR = Path(__file__).parent / "veri"
 
-st.set_page_config(page_title="Klips Fabrikası · Dijital üretim", page_icon="🏭", layout="wide")
+st.set_page_config(page_title="Klips Fabrikası · Dijital üretim", layout="wide")
 
 # ---------------------------------------------------------------------------
 # 1) BİLGİ TABANI: kontrol limitleri (ilk 12 gruptan, Adım 2) ve K1-K6 kuralları
@@ -145,7 +145,7 @@ def kenar():
         st.selectbox("Giriş yapan rol", ["Operatör", "Kalite sorumlusu", "Bakım sorumlusu", "Yönetici"], key="rol")
         st.selectbox("Makine", ["Enjeksiyon-1"], key="makine", help="Pilot makine: uzman sistem önce burada deneniyor.")
         st.markdown("**Dönüşüm durumu**")
-        st.markdown("✅ Aşama 1: dijital veri  \n🟠 Aşama 2: uzman sistem (pilot)  \n⚪ Aşama 3: veri birikiyor")
+        st.markdown("Aşama 1: dijital veri (tamam)  \nAşama 2: uzman sistem (pilot)  \nAşama 3: veri birikiyor")
         st.divider()
         st.button("Gösterimi baştan başlat", on_click=sifirla, width="stretch")
         st.caption("Veriler sentetiktir (Adım 1). Arıza modeli AI4I 2020 verisiyle eğitildi (Adım 3).")
@@ -200,10 +200,10 @@ def sayfa_kalite():
     st.title("Kalite kontrol · Enjeksiyon-1")
     st.caption("Her saat 5 klips tart, değerleri gir. Uzman sistem K1–K6 kurallarını anında çalıştırır; son kararı insan verir.")
 
-    c1, c2, c3 = st.columns([1.15, 1.85, 1.5], gap="medium")
+    c1, c2 = st.columns([1, 2], gap="large")
 
     with c1, st.container(border=True):
-        st.markdown("#### ① Ölçüm gir")
+        st.markdown("#### 1. Ölçüm gir")
         st.caption(f"Saat {saat_of(g_sonraki)} · grup {g_sonraki}")
         with st.form("olcum"):
             a, b = st.columns(2)
@@ -220,7 +220,7 @@ def sayfa_kalite():
             st.markdown(f"Son girilen grup **{son['g']}**  \nOrtalama **{g3(son['x'])} g** · Açıklık (R) **{g3(son['r'])} g**")
 
     with c2, st.container(border=True):
-        st.markdown("#### ② Kontrol grafiği")
+        st.markdown("#### 2. Kontrol grafiği")
         st.plotly_chart(grafik(gruplar), width="stretch", config={"displayModeBar": False})
         if son and len(gruplar) >= 8:
             cpk = son["cpk"]
@@ -230,8 +230,8 @@ def sayfa_kalite():
             else:
                 st.caption(f"Süreç yeterliliği (K6): son 8 grubun Cpk değeri {cpk:.2f}, sınır 1,33. Süreç yeterli.")
 
-    with c3, st.container(border=True):
-        st.markdown("#### ③ Uzman sistemin önerisi")
+    with st.container(border=True):
+        st.markdown("#### 3. Uzman sistemin önerisi")
         if not son:
             st.info("Ölçümü girip **Kuralları çalıştır**'a bas. Öneri burada çıkacak.")
         elif not son["sonuc"]:
@@ -250,21 +250,23 @@ def sayfa_kalite():
                 if len(son["sonuc"]) > 1:
                     st.caption("Birden fazla kural tetiklendi; en ciddi olanın önerisi gösteriliyor (K1 > K2 > K3 > K4 > K5).")
 
-            st.markdown("**④ Karar**")
+            st.markdown("**4. Karar**")
             satir = st.session_state.kayit[0]
             if satir["Karar"] != "Bekliyor":
                 st.success(f"Kaydedildi: **{satir['Karar']}** ({satir['Kim']}).")
-            elif st.session_state.rol != K["rol"]:
-                st.info(f"Bu kararı **{K['rol']}** verir. Soldaki menüden rolü değiştir.")
             else:
-                b1, b2 = st.columns(2)
-                b1.button("✔ Onayla", on_click=karar_ver, args=("Onayla",), width="stretch")
-                b2.button("👁 Gözlemle", on_click=karar_ver, args=("Gözlemle",), width="stretch")
-                gerekce = st.text_area("Reddetmek için gerekçe (zorunlu)", key=f"gerekce_{son['g']}",
+                yetkili = st.session_state.rol == K["rol"]
+                if not yetkili:
+                    st.info(f"Bu kararı **{K['rol']}** verir. Butonları açmak için soldaki menüden rolü değiştir.")
+                gerekce = st.text_area("Gerekçe (Reddet için zorunlu)", key=f"gerekce_{son['g']}", disabled=not yetkili,
                                        placeholder="Örneğin: tartı kalibrasyonu yapılmamıştı")
-                st.button("✖ Reddet", on_click=karar_ver, args=("Reddet", gerekce.strip()),
-                          disabled=len(gerekce.strip()) < 3, width="stretch",
-                          help="Gerekçeler kuralları iyileştirmek (bilgi arıtma) için kullanılır.")
+                b1, b2, b3 = st.columns(3)
+                b1.button("Onayla", on_click=karar_ver, args=("Onayla",), width="stretch", type="primary",
+                          disabled=not yetkili)
+                b2.button("Gözlemle", on_click=karar_ver, args=("Gözlemle",), width="stretch", disabled=not yetkili)
+                b3.button("Reddet", on_click=karar_ver, args=("Reddet", gerekce.strip()), width="stretch",
+                          disabled=not yetkili or len(gerekce.strip()) < 3,
+                          help="Önce gerekçe yaz. Gerekçeler kuralları iyileştirmek (bilgi arıtma) için kullanılır.")
 
     st.subheader("Karar kaydı")
     if st.session_state.kayit:
@@ -457,16 +459,18 @@ def sayfa_risk():
                        f"Model, hiç görmediği test verisinde arızaların %{yakalama*100:.0f}'ünü sarı veya kırmızı işaretledi.")
             if r.get("karar"):
                 st.success(f"Kaydedildi: **{r['karar']}**.")
-            elif st.session_state.rol != "Bakım sorumlusu":
-                st.info("Bu kararı **Bakım sorumlusu** verir. Soldaki menüden rolü değiştir.")
             else:
-                b1, b2 = st.columns(2)
-                b1.button("🔧 Bakım planla", on_click=risk_karar, args=("Bakım planla",), width="stretch")
-                b2.button("⏸ Ertele", on_click=risk_karar, args=("Ertele",), width="stretch")
-                g = st.text_area("Reddetmek için gerekçe (zorunlu)", key="risk_gerekce",
+                yetkili = st.session_state.rol == "Bakım sorumlusu"
+                if not yetkili:
+                    st.info("Bu kararı **Bakım sorumlusu** verir. Butonları açmak için soldaki menüden rolü değiştir.")
+                g = st.text_area("Gerekçe (Reddet için zorunlu)", key="risk_gerekce", disabled=not yetkili,
                                  placeholder="Örneğin: takım dün değişti, aşınma değeri eski")
-                st.button("✖ Reddet", on_click=risk_karar, args=("Reddet", g.strip()), disabled=len(g.strip()) < 3,
-                          width="stretch")
+                b1, b2, b3 = st.columns(3)
+                b1.button("Bakım planla", on_click=risk_karar, args=("Bakım planla",), width="stretch", type="primary",
+                          disabled=not yetkili)
+                b2.button("Ertele", on_click=risk_karar, args=("Ertele",), width="stretch", disabled=not yetkili)
+                b3.button("Reddet", on_click=risk_karar, args=("Reddet", g.strip()), width="stretch",
+                          disabled=not yetkili or len(g.strip()) < 3, help="Önce gerekçe yaz.")
     if st.session_state.risk_kayit:
         st.subheader("Bakım karar kaydı")
         st.dataframe(pd.DataFrame(st.session_state.risk_kayit), hide_index=True, width="stretch")
@@ -477,9 +481,9 @@ def sayfa_risk():
 # ---------------------------------------------------------------------------
 kenar()
 sayfa = st.navigation([
-    st.Page(sayfa_kalite, title="Kalite kontrol (uzman sistem)", icon="🔍", default=True),
-    st.Page(sayfa_vardiya, title="Vardiya kaydı", icon="📝", url_path="vardiya"),
-    st.Page(sayfa_panel, title="Yönetim paneli", icon="📊", url_path="panel"),
-    st.Page(sayfa_risk, title="CNC arıza riski", icon="⚙️", url_path="risk"),
+    st.Page(sayfa_kalite, title="Kalite kontrol (uzman sistem)", default=True),
+    st.Page(sayfa_vardiya, title="Vardiya kaydı", url_path="vardiya"),
+    st.Page(sayfa_panel, title="Yönetim paneli", url_path="panel"),
+    st.Page(sayfa_risk, title="CNC arıza riski", url_path="risk"),
 ])
 sayfa.run()
