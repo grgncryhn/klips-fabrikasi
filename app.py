@@ -329,19 +329,33 @@ def sayfa_vardiya():
         neden = st.selectbox("Duruş nedeni", ["Arıza", "Kalıp değişimi", "Malzeme bekleme", "Ayar"])
         uretilen = a.number_input("Üretilen adet", 0, 10000, 3172)
         hatali = b.number_input("Hatalı adet", 0, 10000, 173)
-    calisma = plan - durus
+    calisma = max(plan - durus, 0)
+    kapasite = 10 * calisma                                   # ideal hız: dakikada 10 klips (4 gözlü kalıp)
+    hatalar = []
+    if durus > plan:
+        hatalar.append("Duruş süresi planlanan süreden uzun olamaz.")
+    if uretilen > kapasite:
+        hatalar.append(f"{calisma} dakika çalışmada en fazla {kapasite} klips üretilebilir (dakikada 10 klips). "
+                       f"Duruş arttıysa üretilen adet de azalmalı: üretilen adedi düzelt.")
+    if hatali > uretilen:
+        hatalar.append("Hatalı adet üretilen adetten fazla olamaz.")
     A = calisma / plan if plan else 0
-    P = uretilen / (10 * calisma) if calisma > 0 else 0       # ideal hız: dakikada 10 klips
+    P = uretilen / kapasite if kapasite else 0
     Q = (uretilen - hatali) / uretilen if uretilen else 0
     with c2, st.container(border=True):
         st.subheader("Vardiya OEE")
-        st.metric("OEE", f"%{A*P*Q*100:.1f}".replace(".", ","))
-        m1, m2, m3 = st.columns(3)
-        m1.metric("Kullanılabilirlik", f"%{A*100:.1f}".replace(".", ","))
-        m2.metric("Performans", f"%{P*100:.1f}".replace(".", ","))
-        m3.metric("Kalite", f"%{Q*100:.1f}".replace(".", ","))
-        st.caption("OEE = Kullanılabilirlik × Performans × Kalite")
-        if st.button("Vardiyayı kaydet", type="primary", width="stretch"):
+        if hatalar:
+            for h in hatalar:
+                st.error(h)
+            st.caption("Değerler tutarlı olunca OEE hesaplanır ve kayıt açılır.")
+        else:
+            st.metric("OEE", f"%{A*P*Q*100:.1f}".replace(".", ","))
+            m1, m2, m3 = st.columns(3)
+            m1.metric("Kullanılabilirlik", f"%{A*100:.1f}".replace(".", ","))
+            m2.metric("Performans", f"%{P*100:.1f}".replace(".", ","))
+            m3.metric("Kalite", f"%{Q*100:.1f}".replace(".", ","))
+            st.caption(f"OEE = Kullanılabilirlik × Performans × Kalite. Bu vardiyanın kapasitesi: {calisma} dk × 10 = {kapasite} klips.")
+        if st.button("Vardiyayı kaydet", type="primary", width="stretch", disabled=bool(hatalar)):
             st.session_state.vardiyalar.insert(0, dict(Zaman=datetime.now().strftime("%d.%m %H:%M"), Vardiya=vardiya,
                                                        Makine=makine, Duruş=durus, Neden=neden, Üretilen=uretilen,
                                                        Hatalı=hatali, OEE=round(A * P * Q * 100, 1)))
