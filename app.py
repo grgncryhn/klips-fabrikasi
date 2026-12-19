@@ -24,12 +24,11 @@ KLASOR = Path(__file__).parent / "veri"
 st.set_page_config(page_title="Klips Fabrikası · Dijital üretim", layout="wide")
 
 # ---------------------------------------------------------------------------
-# 1) BİLGİ TABANI: kontrol limitleri (ilk 12 gruptan, Adım 2) ve K1-K6 kuralları
+# 1) BİLGİ TABANI: kontrol limitleri ve K1-K6 kuralları
+#    Limitler her makine için kendi ilk 12 grubundan hesaplanır (Adım 2'deki yöntem, X-bar ve R grafiği).
+#    Enjeksiyon-1 için sonuç: CL 12,0034  UCL 12,0829  LCL 11,9239  R-UCL 0,2914 (Adım 2 ile aynı).
 # ---------------------------------------------------------------------------
-CL, UCL, LCL = 12.0034, 12.0829, 11.9239      # merkez çizgisi, üst ve alt kontrol limiti (g)
-R_UCL = 0.2914                                 # R grafiğinin üst limiti (D4 x R ortalaması)
-U2, L2 = 12.0564, 11.9504                      # 2 sigma uyarı sınırları
-SIGMA = 0.05926                                # süreç standart sapması (R ortalaması / d2)
+A2, D4, D2 = 0.577, 2.114, 2.326               # n = 5 için kontrol grafiği katsayıları
 UTL, LTL = 12.30, 11.70                        # müşteri toleransı (g)
 CPK_SINIR = 1.33
 
@@ -58,7 +57,17 @@ def g3(x):
 # 2) ÇIKARIM MOTORU: ileri zincirleme. Yeni grup gelince kurallar sırayla denenir.
 #    Öncelik sırası K1 > K2 > K3 > K4 > K5 (listede ilk çıkan en ciddisidir).
 # ---------------------------------------------------------------------------
-def cikarim(gruplar):
+def limitler(gruplar):
+    """İlk 12 gruptan kontrol limitlerini hesaplar."""
+    ort = [float(np.mean(g)) for g in gruplar[:12]]
+    rbar = float(np.mean([max(g) - min(g) for g in gruplar[:12]]))
+    cl = float(np.mean(ort))
+    return dict(CL=cl, UCL=cl + A2 * rbar, LCL=cl - A2 * rbar, R_UCL=D4 * rbar,
+                U2=cl + 2 / 3 * A2 * rbar, L2=cl - 2 / 3 * A2 * rbar, SIGMA=rbar / D2)
+
+
+def cikarim(gruplar, L):
+    CL, UCL, LCL, R_UCL, U2, L2, SIGMA = (L[k] for k in ("CL", "UCL", "LCL", "R_UCL", "U2", "L2", "SIGMA"))
     ort = [float(np.mean(g)) for g in gruplar]
     acik = [max(g) - min(g) for g in gruplar]
     n, x, sonuc = len(ort), ort[-1], []
@@ -96,9 +105,13 @@ def cikarim(gruplar):
 # ---------------------------------------------------------------------------
 # 3) VERİ ve OTURUM DURUMU
 # ---------------------------------------------------------------------------
+MAKINE_DOSYA = {"Enjeksiyon-1": "spc_olcumler.csv",            # Adım 1: kayma (g14) ve sıçrama (g23) içerir
+                "Enjeksiyon-2": "spc_olcumler_enjeksiyon2.csv"}  # kontrol altında, sorunsuz çalışan makine
+
+
 @st.cache_data
-def spc_verisi():
-    df = pd.read_csv(KLASOR / "spc_olcumler.csv")
+def spc_verisi(makine):
+    df = pd.read_csv(KLASOR / MAKINE_DOSYA[makine])
     return [row[["o1", "o2", "o3", "o4", "o5"]].tolist() for _, row in df.iterrows()], df["saat"].tolist()
 
 
@@ -107,7 +120,15 @@ def vardiya_verisi():
     return pd.read_csv(KLASOR / "vardiya_kayitlari.csv")
 
 
-ORNEK, SAATLER = spc_verisi()
+SAATLER = spc_verisi("Enjeksiyon-1")[1]
+
+
+def ornek():
+    return spc_verisi(st.session_state.get("makine", "Enjeksiyon-1"))[0]
+
+
+def lim():
+    return limitler(ornek())
 BASLANGIC = 19          # ilk 19 grup geçmiş veri olarak yüklü; operatör 20. grubu (saat 03:00) girer
 
 
@@ -117,9 +138,9 @@ def saat_of(g):
 
 def ornegi_doldur():
     g = len(st.session_state.gruplar) + 1
-    if g <= len(ORNEK):
+    if g <= len(ornek()):
         for i in range(5):
-            st.session_state[f"w{i}"] = ORNEK[g - 1][i]
+            st.session_state[f"w{i}"] = ornek()[g - 1][i]
 
 
 def sifirla():
@@ -127,10 +148,25 @@ def sifirla():
         del st.session_state[k]
 
 
+def makine_durumu(makine):
+    return dict(gruplar=[list(g) for g in spc_verisi(makine)[0][:BASLANGIC]], kayit=[], son=None)
+
+
+def makine_degisti():
+    """Her makinenin ölçümleri, karar kaydı ve son sonucu ayrı saklanır."""
+    st.session_state.makineler[st.session_state.aktif] = {k: st.session_state[k] for k in ("gruplar", "kayit", "son")}
+    st.session_state.aktif = st.session_state.makine
+    for k, v in st.session_state.makineler[st.session_state.makine].items():
+        st.session_state[k] = v
+    ornegi_doldur()
+
+
 if "gruplar" not in st.session_state:
-    st.session_state.gruplar = [list(g) for g in ORNEK[:BASLANGIC]]
-    st.session_state.kayit = []          # karar kaydı
-    st.session_state.son = None          # son çalıştırılan grubun sonucu
+    st.session_state.makine = "Enjeksiyon-1"
+    st.session_state.aktif = "Enjeksiyon-1"
+    st.session_state.makineler = {m: makine_durumu(m) for m in MAKINE_DOSYA}
+    for k, v in st.session_state.makineler["Enjeksiyon-1"].items():
+        st.session_state[k] = v          # gruplar, kayit (karar kaydı), son (son grubun sonucu)
     st.session_state.vardiyalar = []
     st.session_state.risk = None
     st.session_state.risk_kayit = []
@@ -143,7 +179,8 @@ if "gruplar" not in st.session_state:
 def kenar():
     with st.sidebar:
         st.selectbox("Giriş yapan rol", ["Operatör", "Kalite sorumlusu", "Bakım sorumlusu", "Yönetici"], key="rol")
-        st.selectbox("Makine", ["Enjeksiyon-1"], key="makine", help="Kontrol grafiği ve limitler bu makinenin verisinden hesaplanır.")
+        st.selectbox("Makine", list(MAKINE_DOSYA), key="makine", on_change=makine_degisti,
+                     help="Kontrol grafiği ve limitler bu makinenin verisinden hesaplanır.")
         st.markdown("**Dönüşüm durumu**")
         st.markdown("Aşama 1: dijital veri (tamamlandı)  \nAşama 2: kalite uzman sistemi (tamamlandı)  \nAşama 3: arıza riski tahmini (tamamlandı)")
         st.divider()
@@ -158,7 +195,7 @@ def kural_calistir():
     w = [float(st.session_state[f"w{i}"]) for i in range(5)]
     st.session_state.gruplar.append(w)
     g = len(st.session_state.gruplar)
-    sonuc, cpk, x, r = cikarim(st.session_state.gruplar)
+    sonuc, cpk, x, r = cikarim(st.session_state.gruplar, lim())
     st.session_state.son = dict(g=g, sonuc=sonuc, cpk=cpk, x=x, r=r, olcum=w)
     kodlar = [k for k, _ in sonuc] + (["K6"] if cpk < CPK_SINIR and g >= 8 else [])
     st.session_state.kayit.insert(0, {
@@ -174,7 +211,8 @@ def karar_ver(karar, gerekce=""):
     satir.update({"Karar": karar, "Kim": st.session_state.rol, "Gerekçe": gerekce})
 
 
-def grafik(gruplar):
+def grafik(gruplar, L):
+    CL, UCL, LCL, U2, L2 = L["CL"], L["UCL"], L["LCL"], L["U2"], L["L2"]
     ort = [float(np.mean(g)) for g in gruplar]
     x = list(range(1, len(ort) + 1))
     renk = ["#e8251a" if (v > UCL or v < LCL) else "#f2a900" if (v > U2 or v < L2) else "#262730" for v in ort]
@@ -197,7 +235,7 @@ def grafik(gruplar):
 def sayfa_kalite():
     gruplar = st.session_state.gruplar
     g_sonraki = len(gruplar) + 1
-    st.title("Kalite kontrol · Enjeksiyon-1")
+    st.title(f"Kalite kontrol · {st.session_state.makine}")
     st.caption("Her saat 5 klips tart, değerleri gir. Uzman sistem K1–K6 kurallarını anında çalıştırır; son kararı insan verir.")
 
     c1, c2 = st.columns([1, 2], gap="large")
@@ -213,7 +251,7 @@ def sayfa_kalite():
             st.form_submit_button("Kuralları çalıştır", type="primary", on_click=kural_calistir,
                                   width="stretch")
         st.button("Örnek ölçümü doldur", on_click=ornegi_doldur, width="stretch",
-                  disabled=g_sonraki > len(ORNEK),
+                  disabled=g_sonraki > len(ornek()),
                   help="Adım 1'deki örnek fabrika verisinden bu saatin gerçek ölçümlerini getirir.")
         son = st.session_state.son
         if son:
@@ -221,7 +259,7 @@ def sayfa_kalite():
 
     with c2, st.container(border=True):
         st.markdown("#### 2. Kontrol grafiği")
-        st.plotly_chart(grafik(gruplar), width="stretch", config={"displayModeBar": False})
+        st.plotly_chart(grafik(gruplar, lim()), width="stretch", config={"displayModeBar": False})
         if son and len(gruplar) >= 8:
             cpk = son["cpk"]
             if cpk < CPK_SINIR:
@@ -348,16 +386,19 @@ def sayfa_panel():
         st.caption("En büyük kayıp arıza: bu yüzden CNC arıza riski modeli kuruldu.")
     with c2, st.container(border=True):
         st.subheader("Açık uyarılar")
-        son = st.session_state.son
-        bekleyen = [k for k in st.session_state.kayit if k["Karar"] == "Bekliyor"]
-        if son and son["sonuc"]:
-            st.warning(f"Kalite (grup {son['g']}): {' '.join(k for k, _ in son['sonuc'])} · "
-                       f"{KURALLAR[son['sonuc'][0][0]]['oneri']}")
-        else:
-            st.success("Kalite: açık uyarı yok.")
-        if son and son["cpk"] < CPK_SINIR and son["g"] >= 8:
-            st.error(f"Kalite: K6 · süreç yetersiz (Cpk {son['cpk']:.2f}).")
-        st.caption(f"Karar bekleyen öneri sayısı: {len(bekleyen)}")
+        st.session_state.makineler[st.session_state.aktif] = {k: st.session_state[k] for k in ("gruplar", "kayit", "son")}
+        bekleyen = 0
+        for mak, d in st.session_state.makineler.items():
+            son = d["son"]
+            bekleyen += sum(k["Karar"] == "Bekliyor" for k in d["kayit"])
+            if son and son["sonuc"]:
+                st.warning(f"{mak} (grup {son['g']}): {' '.join(k for k, _ in son['sonuc'])} · "
+                           f"{KURALLAR[son['sonuc'][0][0]]['oneri']}")
+            else:
+                st.success(f"{mak}: açık kalite uyarısı yok.")
+            if son and son["cpk"] < CPK_SINIR and son["g"] >= 8:
+                st.error(f"{mak}: K6 · süreç yetersiz (Cpk {son['cpk']:.2f}).")
+        st.caption(f"Karar bekleyen öneri sayısı: {bekleyen}")
         r = st.session_state.risk
         if r:
             st.info(f"CNC: arıza olasılığı %{str(round(r['p'], 1)).replace('.', ',')} ({r['renk']}).")
