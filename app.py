@@ -137,6 +137,7 @@ def saat_of(g):
 
 
 def ornegi_doldur():
+    st.session_state.giris_hatasi = []
     g = len(st.session_state.gruplar) + 1
     if g <= len(ornek()):
         for i in range(5):
@@ -184,15 +185,22 @@ def kenar():
         st.markdown("**Dönüşüm durumu**")
         st.markdown("Aşama 1: dijital veri (tamamlandı)  \nAşama 2: kalite uzman sistemi (tamamlandı)  \nAşama 3: arıza riski tahmini (tamamlandı)")
         st.divider()
-        st.button("Gösterimi baştan başlat", on_click=sifirla, width="stretch")
+        st.button("Sıfırla", on_click=sifirla, width="stretch")
         st.caption("Veriler sentetiktir (Adım 1). Arıza modeli AI4I 2020 verisiyle eğitildi (Adım 3).")
 
 
 # ---------------------------------------------------------------------------
 # SAYFA 1: KALİTE KONTROL (UZMAN SİSTEM)
 # ---------------------------------------------------------------------------
+MANTIKLI = (11.0, 13.0)   # bir klipsin olabileceği ağırlık aralığı (g); dışındaki değer yazım hatasıdır
+
+
 def kural_calistir():
     w = [float(st.session_state[f"w{i}"]) for i in range(5)]
+    hatali = [i + 1 for i, v in enumerate(w) if not MANTIKLI[0] <= v <= MANTIKLI[1]]
+    st.session_state.giris_hatasi = hatali
+    if hatali:
+        return                # kurallar çalışmaz, grup kaydedilmez
     st.session_state.gruplar.append(w)
     g = len(st.session_state.gruplar)
     sonuc, cpk, x, r = cikarim(st.session_state.gruplar, lim())
@@ -246,10 +254,14 @@ def sayfa_kalite():
         with st.form("olcum"):
             a, b = st.columns(2)
             for i in range(5):
-                (a if i % 2 == 0 else b).number_input(f"Klips {i+1} (g)", key=f"w{i}", min_value=11.0, max_value=13.0,
-                                                      step=0.001, format="%.3f")
+                (a if i % 2 == 0 else b).number_input(f"Klips {i+1} (g)", key=f"w{i}", min_value=0.0,
+                                                      max_value=1000.0, step=0.001, format="%.3f")
             st.form_submit_button("Kuralları çalıştır", type="primary", on_click=kural_calistir,
                                   width="stretch")
+        if st.session_state.get("giris_hatasi"):
+            kutular = ", ".join(f"Klips {i}" for i in st.session_state.giris_hatasi)
+            st.error(f"**{kutular}:** Bu değer bir klips ağırlığı olamaz. Büyük ihtimalle yazım hatası: "
+                     f"klipsi tekrar tartıp doğru değeri girin. Kurallar çalıştırılmadı.")
         st.button("Örnek ölçümü doldur", on_click=ornegi_doldur, width="stretch",
                   disabled=g_sonraki > len(ornek()),
                   help="Adım 1'deki örnek fabrika verisinden bu saatin gerçek ölçümlerini getirir.")
