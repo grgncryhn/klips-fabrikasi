@@ -201,7 +201,7 @@ def kenar():
         st.selectbox("Giriş yapan rol", ["Operatör", "Kalite sorumlusu", "Bakım sorumlusu", "Yönetici"], key="rol")
         st.selectbox("Makine", list(MAKINE_DOSYA), key="makine", on_change=makine_degisti,
                      help="Kontrol grafiği ve limitler bu makinenin verisinden hesaplanır.")
-        st.success("**Dijital dönüşüm tamamlandı (18 ay) (hedef durum senaryosu)**  \nBu ekranlar, dönüşüm tamamlanınca şirketin her gün kullanacağı sistemi gösterir. Ölçülmüş bir sonuç değil, bir senaryodur.")
+        st.success("**Dijital dönüşüm tamamlandı**")
         st.markdown("Aşama 1: kağıttan dijital veriye  \nAşama 2: kalite uzman sistemi  \nAşama 3: arıza riski tahmini")
         st.divider()
         st.button("Sıfırla", on_click=sifirla, width="stretch")
