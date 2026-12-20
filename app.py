@@ -115,7 +115,8 @@ def cikarim(gruplar, L):
 # 3) VERİ ve OTURUM DURUMU
 # ---------------------------------------------------------------------------
 MAKINE_DOSYA = {"Enjeksiyon-1": "spc_olcumler.csv",            # Adım 1: kayma (g14) ve sıçrama (g23) içerir
-                "Enjeksiyon-2": "spc_olcumler_enjeksiyon2.csv"}  # kontrol altında, sorunsuz çalışan makine
+                "Enjeksiyon-2": "spc_olcumler_enjeksiyon2.csv",  # kontrol altında, sorunsuz çalışan makine
+                "Enjeksiyon-3": "spc_olcumler_enjeksiyon3.csv"}  # nem (g22, K4) ve yavaş ısınma (g20-25, K3)
 
 
 @st.cache_data
