@@ -230,6 +230,9 @@ def kural_calistir():
     sonuc, cpk, x, r = cikarim(st.session_state.gruplar, lim())
     st.session_state.son = dict(g=g, sonuc=sonuc, cpk=cpk, x=x, r=r, olcum=w)
     kodlar = [k for k, _ in sonuc] + (["K6"] if cpk < CPK_SINIR and g >= 8 else [])
+    for eski in st.session_state.kayit:      # karar verilmeden geçilen saatler kapanır, sonsuza kadar beklemez
+        if eski["Karar"] == "Bekliyor":
+            eski["Karar"] = "Karar verilmedi"
     st.session_state.kayit.insert(0, {
         "Saat": saat_of(g), "Grup": g, "Kural": " ".join(kodlar) or "–",
         "Öneri": KURALLAR[sonuc[0][0]]["oneri"] if sonuc else "Devam",
@@ -410,7 +413,7 @@ def sayfa_vardiya():
             st.session_state.vardiyalar.insert(0, dict(Zaman=datetime.now().strftime("%d.%m %H:%M"), Vardiya=vardiya,
                                                        Makine=makine, Duruş=durus, Neden=neden, Üretilen=uretilen,
                                                        Hatalı=hatali, OEE=round(A * P * Q * 100, 1)))
-            st.success("Kaydedildi. Yönetim panelinde görünür.")
+            st.success("Kaydedildi.")
     if st.session_state.vardiyalar:
         st.subheader("Bu oturumda girilen vardiyalar")
         st.dataframe(pd.DataFrame(st.session_state.vardiyalar), hide_index=True, width="stretch")
@@ -428,7 +431,7 @@ def sayfa_panel():
     v["OEE"] = v.A * v.P * v.Q
     oee = v.OEE.mean()
 
-    st.title(f"Fabrika OEE %{oee*100:.0f}: dünya standardı %85'in altında")
+    st.title(f"Fabrika OEE %{oee*100:.0f} (hedef %85)")
     st.caption(f"{v.tarih.nunique()} gün, {len(v)} vardiya kaydı (Adım 1'deki örnek fabrika verisi).")
     m = st.columns(4)
     m[0].metric("OEE", f"%{oee*100:.1f}".replace(".", ","), f"{(oee-0.85)*100:.1f} puan (hedef %85)".replace(".", ","),
