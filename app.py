@@ -103,7 +103,7 @@ def cikarim(gruplar, L):
         if ust >= 2 or alt >= 2:
             sinir = f"üst sınırının ({g3(U2)} g) üstünde" if ust >= 2 else f"alt sınırının ({g3(L2)} g) altında"
             liste = ", ".join(f"grup {n-2+i} = {g3(v)}" for i, v in enumerate(s))
-            sonuc.append(("K5", f"Son 3 grubun {max(ust, alt)}'si 2σ {sinir}: {liste}."))
+            sonuc.append(("K5", f"Son 3 grubun {max(ust, alt)}{dict([(2, "'si"), (3, "'ü")])[max(ust, alt)]} 2σ {sinir}: {liste}."))
 
     son8 = ort[-8:]
     mu = float(np.mean(son8))
@@ -256,22 +256,57 @@ def kural_calistir():
     st.session_state.gruplar.append(w)
     g = len(st.session_state.gruplar)
     sonuc, cpk, x, r = cikarim(st.session_state.gruplar, lim())
-    st.session_state.son = dict(g=g, sonuc=sonuc, cpk=cpk, x=x, r=r, olcum=w)
-    kodlar = [k for k, _ in sonuc] + (["K6"] if cpk < CPK_SINIR and g >= 8 else [])
+    k6 = cpk < CPK_SINIR and g >= 8       # K6 öncelik sırasının dışında: son 8 saate bakar, ayrı gösterilir
+    st.session_state.son = dict(g=g, sonuc=sonuc, cpk=cpk, x=x, r=r, olcum=w, k6=k6)
     for eski in st.session_state.kayit:      # karar verilmeden geçilen saatler kapanır, sonsuza kadar beklemez
         if eski["Karar"] == "Bekliyor":
             eski["Karar"] = "Karar verilmedi"
-    st.session_state.kayit.insert(0, {
-        "Saat": saat_of(g), "Grup": g, "Kural": " ".join(kodlar) or "–",
-        "Öneri": KURALLAR[sonuc[0][0]]["oneri"] if sonuc else "Devam",
-        "Karar": "Bekliyor" if sonuc else "–", "Kim": "", "Gerekçe": "",
-    })
+    if sonuc or not k6:
+        st.session_state.kayit.insert(0, {
+            "Saat": saat_of(g), "Grup": g, "Kural": " ".join(k for k, _ in sonuc) or "–",
+            "Öneri": KURALLAR[sonuc[0][0]]["oneri"] if sonuc else "Devam",
+            "Karar": "Bekliyor" if sonuc else "–", "Kim": "", "Gerekçe": "",
+        })
+    if k6:                                   # K6 kendi satırında, kendi kararıyla (kalite sorumlusu)
+        st.session_state.kayit.insert(0, {
+            "Saat": saat_of(g), "Grup": g, "Kural": "K6", "Öneri": KURALLAR["K6"]["oneri"],
+            "Karar": "Bekliyor", "Kim": "", "Gerekçe": "",
+        })
     ornegi_doldur()   # bir sonraki saatin örnek ölçümü kutulara gelir (istenirse değiştirilir)
 
 
-def karar_ver(karar, gerekce=""):
-    satir = st.session_state.kayit[0]
-    satir.update({"Karar": karar, "Kim": st.session_state.rol, "Gerekçe": gerekce})
+def kayit_satiri(g, k6):
+    """Grup g'nin karar satırı: K6 satırı ya da K1-K5 satırı."""
+    for satir in st.session_state.kayit:
+        if satir["Grup"] == g and (satir["Kural"] == "K6") == k6:
+            return satir
+
+
+def karar_ver(karar, gerekce="", k6=False):
+    kayit_satiri(st.session_state.son["g"], k6).update({"Karar": karar, "Kim": st.session_state.rol, "Gerekçe": gerekce})
+
+
+def karar_bolumu(rol, k6):
+    """Onayla / Gözlemle / Reddet. Sadece yetkili rol kullanabilir; Reddet gerekçe ister."""
+    son = st.session_state.son
+    satir = kayit_satiri(son["g"], k6)
+    if satir["Karar"] != "Bekliyor":
+        st.success(f"Kaydedildi: **{satir['Karar']}** ({satir['Kim']}).")
+        return
+    yetkili = st.session_state.rol == rol
+    if not yetkili:
+        st.info(f"Bu kararı **{rol}** verir. Butonları açmak için soldaki menüden rolü değiştir.")
+    ek = "_k6" if k6 else ""
+    gerekce = st.text_area("Gerekçe (Reddet için zorunlu)", key=f"gerekce_{son['g']}{ek}", disabled=not yetkili,
+                           placeholder="Örneğin: tartı kalibrasyonu yapılmamıştı")
+    b1, b2, b3 = st.columns(3)
+    b1.button("Onayla", key=f"onay{ek}", on_click=karar_ver, args=("Onayla", "", k6), width="stretch",
+              type="primary", disabled=not yetkili)
+    b2.button("Gözlemle", key=f"gozlem{ek}", on_click=karar_ver, args=("Gözlemle", "", k6), width="stretch",
+              disabled=not yetkili)
+    b3.button("Reddet", key=f"red{ek}", on_click=karar_ver, args=("Reddet", gerekce.strip(), k6), width="stretch",
+              disabled=not yetkili or len(gerekce.strip()) < 3,
+              help="Önce gerekçe yaz. Gerekçeler kuralları iyileştirmek (bilgi arıtma) için kullanılır.")
 
 
 def grafik(gruplar, L):
@@ -331,56 +366,47 @@ def sayfa_kalite():
     with c2, st.container(border=True):
         st.markdown("#### 2. Kontrol grafiği")
         st.plotly_chart(grafik(gruplar, lim()), width="stretch", config={"displayModeBar": False})
-        if son and len(gruplar) >= 8:
-            cpk = son["cpk"]
-            if cpk < CPK_SINIR:
-                st.error(f"**K6 · Süreç yetersiz:** son 8 grubun Cpk değeri {cpk:.2f} (sınır 1,33). "
-                         f"Öneri: {KURALLAR['K6']['oneri']}. Kararı veren: Kalite sorumlusu.")
-            else:
-                st.caption(f"Süreç yeterliliği (K6): son 8 grubun Cpk değeri {cpk:.2f}, sınır 1,33. Süreç yeterli.")
+        if son and not son["k6"] and len(gruplar) >= 8:
+            st.caption(f"Süreç yeterliliği (K6): son 8 saatin Cpk değeri {son['cpk']:.2f}, sınır 1,33. Süreç yeterli.")
 
     with st.container(border=True):
         st.markdown("#### 3. Uzman sistemin önerisi")
         if not son:
             st.info("Ölçümü girip **Kuralları çalıştır**'a bas. Öneri burada çıkacak.")
-        elif not son["sonuc"]:
+        elif not son["sonuc"] and not son["k6"]:
             st.success(f"**Grup {son['g']}: Normal.** Hiçbir kural tetiklenmedi. Öneri: üretime devam.")
         else:
-            ana = son["sonuc"][0][0]
-            K = KURALLAR[ana]
-            kutu = st.error if ana == "K1" else st.warning
-            kutu(f"**{' · '.join(k for k, _ in son['sonuc'])} · {K['ad']}**  \n"
-                 f"**Öneri:** {K['oneri']}.  \n**Kararı veren:** {K['rol']}")
-            with st.expander("Neden bu öneri?", expanded=True):
-                for kod, aciklama in son["sonuc"]:
-                    st.markdown(f"- **{kod}:** {aciklama}")
-                st.markdown(f"- **Olası neden:** {K['neden']}.")
-                ek = EK_NEDEN.get(ana)
-                if ana == "K1":
-                    ek = EK_NEDEN["K1_ust"] if "UCL" in dict(son["sonuc"])["K1"] else EK_NEDEN["K1_alt"]
-                if ek:
-                    st.markdown(f"- **Başka olası neden (enjeksiyona özgü):** {ek}.")
-                st.markdown(f"- 5 ölçüm: {' · '.join(g3(v) for v in son['olcum'])} g")
-                if len(son["sonuc"]) > 1:
-                    st.caption("Birden fazla kural tetiklendi; en ciddi olanın önerisi gösteriliyor (K1 > K2 > K3 > K4 > K5).")
-
-            st.markdown("**4. Karar**")
-            satir = st.session_state.kayit[0]
-            if satir["Karar"] != "Bekliyor":
-                st.success(f"Kaydedildi: **{satir['Karar']}** ({satir['Kim']}).")
+            if not son["sonuc"]:
+                st.caption(f"Grup {son['g']}: K1–K5 kuralları tetiklenmedi.")
             else:
-                yetkili = st.session_state.rol == K["rol"]
-                if not yetkili:
-                    st.info(f"Bu kararı **{K['rol']}** verir. Butonları açmak için soldaki menüden rolü değiştir.")
-                gerekce = st.text_area("Gerekçe (Reddet için zorunlu)", key=f"gerekce_{son['g']}", disabled=not yetkili,
-                                       placeholder="Örneğin: tartı kalibrasyonu yapılmamıştı")
-                b1, b2, b3 = st.columns(3)
-                b1.button("Onayla", on_click=karar_ver, args=("Onayla",), width="stretch", type="primary",
-                          disabled=not yetkili)
-                b2.button("Gözlemle", on_click=karar_ver, args=("Gözlemle",), width="stretch", disabled=not yetkili)
-                b3.button("Reddet", on_click=karar_ver, args=("Reddet", gerekce.strip()), width="stretch",
-                          disabled=not yetkili or len(gerekce.strip()) < 3,
-                          help="Önce gerekçe yaz. Gerekçeler kuralları iyileştirmek (bilgi arıtma) için kullanılır.")
+                ana = son["sonuc"][0][0]
+                K = KURALLAR[ana]
+                kutu = st.error if ana == "K1" else st.warning
+                kutu(f"**{' · '.join(k for k, _ in son['sonuc'])} · {K['ad']}**  \n"
+                     f"**Öneri:** {K['oneri']}.  \n**Kararı veren:** {K['rol']}")
+                with st.expander("Neden bu öneri?", expanded=True):
+                    for kod, aciklama in son["sonuc"]:
+                        st.markdown(f"- **{kod}:** {aciklama}")
+                    st.markdown(f"- **Olası neden:** {K['neden']}.")
+                    ek = EK_NEDEN.get(ana)
+                    if ana == "K1":
+                        ek = EK_NEDEN["K1_ust"] if "UCL" in dict(son["sonuc"])["K1"] else EK_NEDEN["K1_alt"]
+                    if ek:
+                        st.markdown(f"- **Başka olası neden (enjeksiyona özgü):** {ek}.")
+                    st.markdown(f"- 5 ölçüm: {' · '.join(g3(v) for v in son['olcum'])} g")
+                    if len(son["sonuc"]) > 1 or son["k6"]:
+                        st.caption("Birden fazla kural tetiklendi; en ciddi olanın önerisi gösteriliyor (K1 > K2 > K3 > K4 > K5). "
+                                   "K6 son 8 saate baktığı için ayrıca gösterilir.")
+                st.markdown("**4. Karar**")
+                karar_bolumu(K["rol"], k6=False)
+
+            if son["k6"]:
+                K6 = KURALLAR["K6"]
+                st.error(f"**K6 · {K6['ad']}:** son 8 saatin Cpk değeri {son['cpk']:.2f} (sınır 1,33).  \n"
+                         f"**Öneri:** {K6['oneri']}.  \n**Kararı veren:** {K6['rol']}  \n"
+                         f"Olası neden: {K6['neden']}.")
+                st.markdown("**K6 kararı**")
+                karar_bolumu(K6["rol"], k6=True)
 
     st.subheader("Karar kaydı")
     if st.session_state.kayit:
