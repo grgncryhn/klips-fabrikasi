@@ -32,6 +32,15 @@ A2, D4, D2 = 0.577, 2.114, 2.326               # n = 5 için kontrol grafiği ka
 UTL, LTL = 12.30, 11.70                        # müşteri toleransı (g)
 CPK_SINIR = 1.33
 
+# İnceleme maddesi 10: kurallar ve öneriler aynı; kontrol ederken ipucu olsun diye enjeksiyona özgü ek nedenler.
+EK_NEDEN = {
+    "K1_ust": "Çapak: kalıp tam kapanmıyor, fazla plastik taşıyor (ani yüksek ağırlık)",
+    "K1_alt": "Eksik dolum (kısa basma): kalıp tam dolmuyor (ani düşük ağırlık)",
+    "K2": "Soğutma suyu az geliyor",
+    "K3": "Soğutma suyu az geliyor",
+    "K4": "Malzemede nem: kurutma fırını yetersiz",
+}
+
 KURALLAR = {
     "K1": dict(ad="Kontrol limiti aşıldı", neden="Ani bir değişiklik: yeni hammadde partisi veya ölçüm hatası",
                oneri="Parçaları yeniden tart, hammadde partisini kontrol et; gerekirse hattı durdur", rol="Kalite sorumlusu"),
@@ -314,6 +323,11 @@ def sayfa_kalite():
                 for kod, aciklama in son["sonuc"]:
                     st.markdown(f"- **{kod}:** {aciklama}")
                 st.markdown(f"- **Olası neden:** {K['neden']}.")
+                ek = EK_NEDEN.get(ana)
+                if ana == "K1":
+                    ek = EK_NEDEN["K1_ust"] if "UCL" in dict(son["sonuc"])["K1"] else EK_NEDEN["K1_alt"]
+                if ek:
+                    st.markdown(f"- **Başka olası neden (enjeksiyona özgü):** {ek}.")
                 st.markdown(f"- 5 ölçüm: {' · '.join(g3(v) for v in son['olcum'])} g")
                 if len(son["sonuc"]) > 1:
                     st.caption("Birden fazla kural tetiklendi; en ciddi olanın önerisi gösteriliyor (K1 > K2 > K3 > K4 > K5).")
