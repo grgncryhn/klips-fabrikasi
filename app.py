@@ -273,7 +273,8 @@ def sayfa_kalite():
 
     with c1, st.container(border=True):
         st.markdown("#### 1. Ölçüm gir")
-        st.caption(f"Saat {saat_of(g_sonraki)} · grup {g_sonraki}")
+        tarih = ("30 Kasım" if g_sonraki <= 16 else "1 Aralık") + " · " if st.session_state.makine == "Enjeksiyon-1" else ""
+        st.caption(f"{tarih}Saat {saat_of(g_sonraki)} · grup {g_sonraki}")   # Enjeksiyon-1 SPC: 30 Kasım 08:00 – 1 Aralık 08:00
         with st.form("olcum"):
             a, b = st.columns(2)
             for i in range(5):
