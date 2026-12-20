@@ -126,8 +126,36 @@ def spc_verisi(makine):
 
 
 @st.cache_data
-def vardiya_verisi():
-    return pd.read_csv(KLASOR / "vardiya_kayitlari.csv")
+def vardiya_verisi(dosya="vardiya_kayitlari.csv"):
+    """Varsayılan: dönüşüm sonrası (bugün) kayıtlar. Dönüşüm öncesi (kağıt dönemi, Adım 1) ayrı dosyada."""
+    v = pd.read_csv(KLASOR / dosya)
+    calisma = v.planlanan - v.durus
+    v["A"] = calisma / v.planlanan
+    v["P"] = v.uretilen / (v.ideal_hiz * calisma)
+    v["Q"] = (v.uretilen - v.hatali) / v.uretilen
+    v["OEE"] = v.A * v.P * v.Q
+    return v
+
+
+def yolculuk_grafigi(oee_once, oee_bugun):
+    """Dönüşüm yolculuğu: Rapor 5'teki yol haritasının aşama sonlarında OEE. Ara değerler hedef senaryodur."""
+    ay = [0, 4, 12, 18]
+    oee = [oee_once * 100, 66, 74, oee_bugun * 100]
+    etiket = ["Başlangıç (ay 0)<br>kağıt formlar", "Aşama 1 bitti (ay 4)<br>dijital veri",
+              "Aşama 2 bitti (ay 12)<br>kalite uzman sistemi", "<b>Aşama 3 · BUGÜN (ay 18)</b><br>arıza riski tahmini"]
+    fig = go.Figure()
+    fig.add_hline(y=85, line_dash="dash", line_color="#e8251a", line_width=1.5,
+                  annotation_text="hedef %85", annotation_position="top right", annotation_font_color="#e8251a")
+    fig.add_trace(go.Scatter(x=ay, y=oee, mode="lines+markers+text", line=dict(color="#262730", width=2.5),
+                             marker=dict(color=["#9aa0a6"] * 3 + ["#1f9d55"], size=[14, 14, 14, 24],
+                                         line=dict(color="white", width=2)),
+                             text=[f"<b>%{v:.0f}</b>" for v in oee], textposition="top center",
+                             textfont=dict(size=15, color=["#262730"] * 3 + ["#1f9d55"]),
+                             hovertemplate="Ay %{x}: OEE %{y:.0f}<extra></extra>"))
+    fig.update_layout(height=300, margin=dict(l=40, r=30, t=20, b=70), showlegend=False, plot_bgcolor="white",
+                      xaxis=dict(tickvals=ay, ticktext=etiket, range=[-1.5, 19.5], showgrid=False),
+                      yaxis=dict(range=[55, 90], ticksuffix="", tickprefix="%", gridcolor="#eee"))
+    return fig
 
 
 SAATLER = spc_verisi("Enjeksiyon-1")[1]
@@ -277,8 +305,7 @@ def sayfa_kalite():
 
     with c1, st.container(border=True):
         st.markdown("#### 1. Ölçüm gir")
-        tarih = ("30 Kasım" if g_sonraki <= 16 else "1 Aralık") + " · " if st.session_state.makine == "Enjeksiyon-1" else ""
-        st.caption(f"{tarih}Saat {saat_of(g_sonraki)} · grup {g_sonraki}")   # Enjeksiyon-1 SPC: 30 Kasım 08:00 – 1 Aralık 08:00
+        st.caption(f"Saat {saat_of(g_sonraki)} · grup {g_sonraki}")
         with st.form("olcum"):
             a, b = st.columns(2)
             for i in range(5):
@@ -374,11 +401,11 @@ def sayfa_vardiya():
         vardiya = a.selectbox("Vardiya", ["Sabah", "Akşam", "Gece"])
         makine = b.selectbox("Makine", ["Enjeksiyon-1", "Enjeksiyon-2"])
         plan = a.number_input("Planlanan süre (dk)", 0, 600, 480)
-        durus = b.number_input("Duruş süresi (dk)", 0, 600, 89)
+        durus = b.number_input("Duruş süresi (dk)", 0, 600, 45)
         neden = st.selectbox("Duruş nedeni", ["Arıza", "Kalıp değişimi", "Kalıp tamiri bekleme", "Malzeme bekleme", "Ayar"],
                              help="Kalıp tamiri bekleme: kalıp bozuldu, kalıphanedeki CNC tezgâhında onarılmasını bekliyoruz.")
-        uretilen = a.number_input("Üretilen adet", 0, 10000, 3172)
-        hatali = b.number_input("Hatalı adet", 0, 10000, 173)
+        uretilen = a.number_input("Üretilen adet", 0, 10000, 4090)
+        hatali = b.number_input("Hatalı adet", 0, 10000, 160)
     calisma = max(plan - durus, 0)
     GOZ, CEVRIM = 4, 24                                       # kalıp göz sayısı, ideal çevrim süresi (sn)
     ideal_hiz = GOZ * 60 // CEVRIM                            # 4 × 60 / 24 = dakikada 10 klips
@@ -424,21 +451,23 @@ def sayfa_vardiya():
 # ---------------------------------------------------------------------------
 def sayfa_panel():
     v = vardiya_verisi().copy()
-    calisma = v.planlanan - v.durus
-    v["A"] = calisma / v.planlanan
-    v["P"] = v.uretilen / (v.ideal_hiz * calisma)
-    v["Q"] = (v.uretilen - v.hatali) / v.uretilen
-    v["OEE"] = v.A * v.P * v.Q
     oee = v.OEE.mean()
+    oee_once = vardiya_verisi("vardiya_kayitlari_donusum_oncesi.csv").OEE.mean()
 
     st.title(f"Fabrika OEE %{oee*100:.0f} (hedef %85)")
-    st.caption(f"{v.tarih.nunique()} gün, {len(v)} vardiya kaydı (Adım 1'deki örnek fabrika verisi).")
+    st.caption(f"Son {v.tarih.nunique()} gün, dönüşüm sonrası {len(v)} vardiya kaydı.")
     m = st.columns(4)
     m[0].metric("OEE", f"%{oee*100:.1f}".replace(".", ","), f"{(oee-0.85)*100:.1f} puan (hedef %85)".replace(".", ","),
                 delta_color="inverse" if oee > 0.85 else "normal")
     m[1].metric("Kullanılabilirlik", f"%{v.A.mean()*100:.1f}".replace(".", ","))
     m[2].metric("Performans", f"%{v.P.mean()*100:.1f}".replace(".", ","))
     m[3].metric("Kalite", f"%{v.Q.mean()*100:.1f}".replace(".", ","))
+
+    with st.container(border=True):
+        st.subheader("Dönüşüm yolculuğu: OEE nasıl yükseldi?")
+        st.plotly_chart(yolculuk_grafigi(oee_once, oee), width="stretch", config={"displayModeBar": False})
+        st.caption(f"Ara değerler ve %{oee*100:.0f} hedef senaryodur, ölçülmüş sonuç değildir. "
+                   f"Başlangıç %{oee_once*100:.0f}, Adım 1'deki kağıt dönemi verisinden.")
 
     c1, c2 = st.columns(2, gap="large")
     with c1, st.container(border=True):
