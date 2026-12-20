@@ -57,6 +57,11 @@ KURALLAR = {
 }
 
 
+def virgul(x, basamak=2):
+    """Ondalık sayıyı Türkçe biçimde (virgülle) yazar: 1.28 -> 1,28"""
+    return f"{x:.{basamak}f}".replace(".", ",")
+
+
 def g3(x):
     """Sayıyı Türkçe biçimde 3 basamakla yazar: 12.062 -> 12,062"""
     return f"{x:.3f}".replace(".", ",")
@@ -152,7 +157,7 @@ def yolculuk_grafigi(oee_once, oee_bugun):
                              text=[f"<b>%{v:.0f}</b>" for v in oee], textposition="top center",
                              textfont=dict(size=15, color=["#262730"] * 3 + ["#1f9d55"]),
                              hovertemplate="Ay %{x}: OEE %{y:.0f}<extra></extra>"))
-    fig.update_layout(height=300, margin=dict(l=40, r=30, t=20, b=70), showlegend=False, plot_bgcolor="white",
+    fig.update_layout(separators=",.", height=300, margin=dict(l=40, r=30, t=20, b=70), showlegend=False, plot_bgcolor="white",
                       xaxis=dict(tickvals=ay, ticktext=etiket, range=[-1.5, 19.5], showgrid=False),
                       yaxis=dict(range=[55, 90], ticksuffix="", tickprefix="%", gridcolor="#eee"))
     return fig
@@ -323,9 +328,9 @@ def grafik(gruplar, L):
     fig.add_trace(go.Scatter(x=x, y=ort, mode="lines+markers", line=dict(color="#262730", width=2),
                              marker=dict(color=renk, size=boy, line=dict(color="white", width=1.5)),
                              hovertemplate="Grup %{x}<br>Ortalama %{y:.3f} g<extra></extra>"))
-    fig.update_layout(height=360, margin=dict(l=50, r=40, t=10, b=40), showlegend=False,
+    fig.update_layout(separators=",.", height=360, margin=dict(l=50, r=40, t=10, b=40), showlegend=False,
                       xaxis=dict(title="Grup (saatlik)", dtick=5, range=[0.5, max(25.5, len(ort) + 0.5)]),
-                      yaxis=dict(title="Ortalama ağırlık (g)", range=[11.88, max(12.12, max(ort) + 0.02)], tickformat=".2f"),
+                      yaxis=dict(title="Ortalama ağırlık (g)", range=[min(11.88, min(ort) - 0.02), max(12.12, max(ort) + 0.02)], tickformat=".2f"),
                       plot_bgcolor="white")
     return fig
 
@@ -367,7 +372,7 @@ def sayfa_kalite():
         st.markdown("#### 2. Kontrol grafiği")
         st.plotly_chart(grafik(gruplar, lim()), width="stretch", config={"displayModeBar": False})
         if son and not son["k6"] and len(gruplar) >= 8:
-            st.caption(f"Süreç yeterliliği (K6): son 8 saatin Cpk değeri {son['cpk']:.2f}, sınır 1,33. Süreç yeterli.")
+            st.caption(f"Süreç yeterliliği (K6): son 8 saatin Cpk değeri {virgul(son['cpk'])}, sınır 1,33. Süreç yeterli.")
 
     with st.container(border=True):
         st.markdown("#### 3. Uzman sistemin önerisi")
@@ -402,7 +407,7 @@ def sayfa_kalite():
 
             if son["k6"]:
                 K6 = KURALLAR["K6"]
-                st.error(f"**K6 · {K6['ad']}:** son 8 saatin Cpk değeri {son['cpk']:.2f} (sınır 1,33).  \n"
+                st.error(f"**K6 · {K6['ad']}:** son 8 saatin Cpk değeri {virgul(son['cpk'])} (sınır 1,33).  \n"
                          f"**Öneri:** {K6['oneri']}.  \n**Kararı veren:** {K6['rol']}  \n"
                          f"Olası neden: {K6['neden']}.")
                 st.markdown("**K6 kararı**")
@@ -503,7 +508,7 @@ def sayfa_panel():
                                marker_color=["#e8251a" if n == d.idxmax() else "#9aa0a6" for n in d.index],
                                text=[f"%{x/d.sum()*100:.0f}" for x in d.values], textposition="outside",
                                hovertemplate="%{y}: %{x} dk<extra></extra>"))
-        fig.update_layout(height=280, margin=dict(l=10, r=40, t=10, b=30), xaxis_title="Toplam süre (dk)", xaxis_range=[0, d.max() * 1.18],
+        fig.update_layout(separators=",.", height=280, margin=dict(l=10, r=40, t=10, b=30), xaxis_title="Toplam süre (dk)", xaxis_range=[0, d.max() * 1.18],
                           plot_bgcolor="white")
         st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
         st.caption("Kalıp tamiri bekleme: kalıp bozulunca kalıphanedeki CNC tezgâhında onarılır. "
@@ -514,21 +519,21 @@ def sayfa_panel():
         st.session_state.makineler[st.session_state.aktif] = {k: st.session_state[k] for k in ("gruplar", "kayit", "son")}
         bekleyen = 0
         for mak, d in st.session_state.makineler.items():
-            son = d["son"]
-            bekleyen += sum(k["Karar"] == "Bekliyor" for k in d["kayit"])
-            if son and son["sonuc"]:
-                st.warning(f"{mak} (grup {son['g']}): {' '.join(k for k, _ in son['sonuc'])} · "
-                           f"{KURALLAR[son['sonuc'][0][0]]['oneri']}")
-            else:
+            acik = [k for k in d["kayit"] if k["Karar"] == "Bekliyor"]   # karar verilen uyarı artık açık sayılmaz
+            bekleyen += len(acik)
+            for k in acik:
+                (st.error if k["Kural"] == "K6" or k["Kural"].startswith("K1") else st.warning)(
+                    f"{mak} (grup {k['Grup']}): {k['Kural']} · {k['Öneri']}")
+            if not acik:
                 st.success(f"{mak}: açık kalite uyarısı yok.")
-            if son and son["cpk"] < CPK_SINIR and son["g"] >= 8:
-                st.error(f"{mak}: K6 · süreç yetersiz (Cpk {son['cpk']:.2f}).")
         st.caption(f"Karar bekleyen öneri sayısı: {bekleyen}")
         r = st.session_state.risk
         if r:
             st.info(f"CNC: arıza olasılığı %{str(round(r['p'], 1)).replace('.', ',')} ({r['renk']}).")
         st.markdown("**Makineye göre OEE**")
-        st.dataframe((v.groupby("makine").OEE.mean() * 100).round(1).rename("OEE (%)"), width="stretch")
+        tablo = (v.groupby("makine").OEE.mean() * 100).reset_index()
+        tablo = pd.DataFrame({"Makine": tablo.makine, "OEE": ["%" + virgul(x, 1) for x in tablo.OEE]})
+        st.dataframe(tablo, hide_index=True, width="stretch")
 
 
 # ---------------------------------------------------------------------------
@@ -607,8 +612,7 @@ def risk_karar(karar, gerekce=""):
 
 def sayfa_risk():
     st.title("Kalıphane CNC tezgâhı · arıza riski")
-    st.caption("Sensör değerleri tezgâhtan otomatik gelir; gösterim için hazır örnek seçilebilir veya değerler elle değiştirilebilir. "
-               "Sinir ağı (MLP) arıza olasılığını verir; arıza türünü tahmin etmez. Son kararı bakım sorumlusu verir.")
+    st.caption("Sinir ağı (MLP) arıza olasılığını verir; arıza türünü tahmin etmez. Son kararı bakım sorumlusu verir.")
     model, olcek, kolonlar, yakalama = model_egit()
 
     if "hava" not in st.session_state:
