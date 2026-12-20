@@ -356,7 +356,8 @@ def sayfa_vardiya():
         makine = b.selectbox("Makine", ["Enjeksiyon-1", "Enjeksiyon-2"])
         plan = a.number_input("Planlanan süre (dk)", 0, 600, 480)
         durus = b.number_input("Duruş süresi (dk)", 0, 600, 89)
-        neden = st.selectbox("Duruş nedeni", ["Arıza", "Kalıp değişimi", "Malzeme bekleme", "Ayar"])
+        neden = st.selectbox("Duruş nedeni", ["Arıza", "Kalıp değişimi", "Kalıp tamiri bekleme", "Malzeme bekleme", "Ayar"],
+                             help="Kalıp tamiri bekleme: kalıp bozuldu, kalıphanedeki CNC tezgâhında onarılmasını bekliyoruz.")
         uretilen = a.number_input("Üretilen adet", 0, 10000, 3172)
         hatali = b.number_input("Hatalı adet", 0, 10000, 173)
     calisma = max(plan - durus, 0)
@@ -427,7 +428,9 @@ def sayfa_panel():
         fig.update_layout(height=280, margin=dict(l=10, r=40, t=10, b=30), xaxis_title="Toplam süre (dk)", xaxis_range=[0, d.max() * 1.18],
                           plot_bgcolor="white")
         st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
-        st.caption("En büyük kayıp arıza: bu yüzden CNC arıza riski modeli kuruldu.")
+        st.caption("Kalıp tamiri bekleme: kalıp bozulunca kalıphanedeki CNC tezgâhında onarılır. "
+                   "CNC de arızalıysa onarım gecikir ve enjeksiyon makinesi durur. "
+                   "CNC arıza riski modeli (4. sayfa) bu bekleme süresini azaltmak için kuruldu.")
     with c2, st.container(border=True):
         st.subheader("Açık uyarılar")
         st.session_state.makineler[st.session_state.aktif] = {k: st.session_state[k] for k in ("gruplar", "kayit", "son")}
