@@ -485,6 +485,7 @@ def model_egit():
 
 
 # Hepsi modelin eğitimde görmediği test verisinden (AI4I 2020). Parantezdeki not: o satırda gerçekte arıza olmuş mu.
+K_C = 273.15   # Kelvin ile °C arasındaki fark: modele Kelvin gider, ekranda °C görünür
 ORNEK_DURUM = {
     "Örnek 1 · düşük risk (gerçekte arıza yok)": (297.5, 308.1, 1907, 23.5, 125, "M"),
     "Örnek 2 · düşük risk (gerçekte arıza yok)": (301.6, 310.6, 1621, 33.7, 137, "L"),
@@ -502,7 +503,7 @@ ORNEK_DURUM = {
 def ornek_risk():
     d = ORNEK_DURUM[st.session_state.ornek_sec]
     for k, val in zip(["hava", "islem", "hiz", "tork", "asinma", "tip"], d):
-        st.session_state[k] = val
+        st.session_state[k] = round(val - K_C, 2) if k in ("hava", "islem") else val   # ekranda °C
 
 
 def risk_karar(karar, gerekce=""):
@@ -527,8 +528,9 @@ def sayfa_risk():
         st.subheader("Sensör değerleri")
         st.selectbox("Hazır örnek getir", list(ORNEK_DURUM), key="ornek_sec", on_change=ornek_risk)
         a, b = st.columns(2)
-        a.number_input("Hava sıcaklığı (K)", 290.0, 310.0, key="hava", step=0.1)
-        b.number_input("İşlem sıcaklığı (K)", 300.0, 320.0, key="islem", step=0.1)
+        a.number_input("Hava sıcaklığı (°C)", 16.0, 37.0, key="hava", step=0.1, format="%.2f")
+        b.number_input("İşlem sıcaklığı (°C)", 26.0, 47.0, key="islem", step=0.1, format="%.2f",
+                       help="Ekranda °C gösterilir; model Kelvin ile eğitildiği için arka planda K = °C + 273,15 yapılır.")
         a.number_input("Dönüş hızı (rpm)", 1000, 3000, key="hiz", step=10)
         b.number_input("Tork (Nm)", 0.0, 80.0, key="tork", step=0.1)
         a.number_input("Takım aşınması (dk)", 0, 260, key="asinma", step=1)
@@ -538,7 +540,7 @@ def sayfa_risk():
         hesapla = st.button("Riski hesapla", type="primary", width="stretch")
 
     if hesapla:
-        satir = pd.DataFrame([[st.session_state.hava, st.session_state.islem, st.session_state.hiz,
+        satir = pd.DataFrame([[st.session_state.hava + K_C, st.session_state.islem + K_C, st.session_state.hiz,
                                st.session_state.tork, st.session_state.asinma,
                                int(st.session_state.tip == "H"), int(st.session_state.tip == "L"),
                                int(st.session_state.tip == "M")]], columns=kolonlar)
