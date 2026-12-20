@@ -528,7 +528,9 @@ def sayfa_risk():
         a.number_input("Dönüş hızı (rpm)", 1000, 3000, key="hiz", step=10)
         b.number_input("Tork (Nm)", 0.0, 80.0, key="tork", step=0.1)
         a.number_input("Takım aşınması (dk)", 0, 260, key="asinma", step=1)
-        b.selectbox("Ürün tipi", ["L", "M", "H"], key="tip", help="L: düşük, M: orta, H: yüksek kalite sınıfı")
+        b.selectbox("Kalıp çeliği sertliği", ["L", "M", "H"], key="tip",
+                    format_func={"L": "L (yumuşak)", "M": "M (orta)", "H": "H (sert)"}.get,
+                    help="İşlenen kalıp çeliğinin sertlik sınıfı. AI4I verisinde bu sütun ürün kalite sınıfıdır; kalıphane yorumu grubumuzundur.")
         hesapla = st.button("Riski hesapla", type="primary", width="stretch")
 
     if hesapla:
