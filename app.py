@@ -361,7 +361,9 @@ def sayfa_vardiya():
         uretilen = a.number_input("Üretilen adet", 0, 10000, 3172)
         hatali = b.number_input("Hatalı adet", 0, 10000, 173)
     calisma = max(plan - durus, 0)
-    kapasite = 10 * calisma                                   # ideal hız: dakikada 10 klips (4 gözlü kalıp)
+    GOZ, CEVRIM = 4, 24                                       # kalıp göz sayısı, ideal çevrim süresi (sn)
+    ideal_hiz = GOZ * 60 // CEVRIM                            # 4 × 60 / 24 = dakikada 10 klips
+    kapasite = ideal_hiz * calisma
     hatalar = []
     if durus > plan:
         hatalar.append("Duruş süresi planlanan süreden uzun olamaz.")
@@ -385,7 +387,9 @@ def sayfa_vardiya():
             m1.metric("Kullanılabilirlik", f"%{A*100:.1f}".replace(".", ","))
             m2.metric("Performans", f"%{P*100:.1f}".replace(".", ","))
             m3.metric("Kalite", f"%{Q*100:.1f}".replace(".", ","))
-            st.caption(f"OEE = Kullanılabilirlik × Performans × Kalite. Bu vardiyanın kapasitesi: {calisma} dk × 10 = {kapasite} klips.")
+            st.caption(f"OEE = Kullanılabilirlik × Performans × Kalite. "
+                       f"İdeal hız = {GOZ} göz × (60 sn / {CEVRIM} sn çevrim) = dakikada {ideal_hiz} klips. "
+                       f"Bu vardiyanın kapasitesi: {calisma} dk × {ideal_hiz} = {kapasite} klips.")
         if st.button("Vardiyayı kaydet", type="primary", width="stretch", disabled=bool(hatalar)):
             st.session_state.vardiyalar.insert(0, dict(Zaman=datetime.now().strftime("%d.%m %H:%M"), Vardiya=vardiya,
                                                        Makine=makine, Duruş=durus, Neden=neden, Üretilen=uretilen,
