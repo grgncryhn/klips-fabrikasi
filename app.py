@@ -555,6 +555,8 @@ def sayfa_risk():
     c1, c2 = st.columns([1, 1.2], gap="large")
     with c1, st.container(border=True):
         st.subheader("Sensör değerleri")
+        st.info("Bu değerleri kimse elle girmez: CNC tezgâhının sensörleri sıcaklık, hız, tork ve takım aşınmasını "
+                "makineden doğrudan sisteme gönderir. Sunumda göstermek için hazır örnek seçilebilir.")
         st.selectbox("Hazır örnek getir", list(ORNEK_DURUM), key="ornek_sec", on_change=ornek_risk)
         a, b = st.columns(2)
         a.number_input("Hava sıcaklığı (°C)", 16.0, 37.0, key="hava", step=0.1, format="%.2f")
