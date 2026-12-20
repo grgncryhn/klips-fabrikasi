@@ -501,22 +501,36 @@ def model_egit():
 
 # Hepsi modelin eğitimde görmediği test verisinden (AI4I 2020). Parantezdeki not: o satırda gerçekte arıza olmuş mu.
 K_C = 273.15   # Kelvin ile °C arasındaki fark: modele Kelvin gider, ekranda °C görünür
+# Etikette ipucu yok: gerçekte arıza olup olmadığı (GERCEK) ancak tahminden sonra gösterilir.
 ORNEK_DURUM = {
-    "Örnek 1 · düşük risk (gerçekte arıza yok)": (297.5, 308.1, 1907, 23.5, 125, "M"),
-    "Örnek 2 · düşük risk (gerçekte arıza yok)": (301.6, 310.6, 1621, 33.7, 137, "L"),
-    "Örnek 3 · düşük risk (gerçekte arıza VAR: model kaçırdı)": (297.8, 308.9, 1871, 25.6, 200, "L"),
-    "Örnek 4 · orta risk (gerçekte arıza yok)": (301.4, 310.0, 1689, 32.1, 207, "M"),
-    "Örnek 5 · orta risk (gerçekte arıza yok)": (297.4, 308.8, 1359, 48.7, 220, "M"),
-    "Örnek 6 · orta risk (gerçekte arıza VAR)": (302.2, 311.3, 1530, 37.3, 207, "L"),
-    "Örnek 7 · orta risk (gerçekte arıza VAR)": (302.1, 310.7, 1376, 46.3, 210, "M"),
-    "Örnek 8 · yüksek risk (gerçekte arıza VAR)": (302.8, 312.4, 1411, 53.8, 246, "H"),
-    "Örnek 9 · yüksek risk (gerçekte arıza VAR)": (301.7, 309.8, 1284, 68.2, 111, "M"),
-    "Örnek 10 · yüksek risk (gerçekte arıza yok: yanlış alarm)": (303.5, 312.9, 1275, 64.4, 113, "L"),
+    "Örnek 1": (297.5, 308.1, 1907, 23.5, 125, "M"),
+    "Örnek 2": (301.6, 310.6, 1621, 33.7, 137, "L"),
+    "Örnek 3": (297.8, 308.9, 1871, 25.6, 200, "L"),
+    "Örnek 4": (301.4, 310.0, 1689, 32.1, 207, "M"),
+    "Örnek 5": (297.4, 308.8, 1359, 48.7, 220, "M"),
+    "Örnek 6": (302.2, 311.3, 1530, 37.3, 207, "L"),
+    "Örnek 7": (302.1, 310.7, 1376, 46.3, 210, "M"),
+    "Örnek 8": (302.8, 312.4, 1411, 53.8, 246, "H"),
+    "Örnek 9": (301.7, 309.8, 1284, 68.2, 111, "M"),
+    "Örnek 10": (303.5, 312.9, 1275, 64.4, 113, "L"),
+}
+GERCEK = {
+    "Örnek 1": "Gerçekte: arıza yok",
+    "Örnek 2": "Gerçekte: arıza yok",
+    "Örnek 3": "Gerçekte: arıza VAR (model kaçırdı)",
+    "Örnek 4": "Gerçekte: arıza yok",
+    "Örnek 5": "Gerçekte: arıza yok",
+    "Örnek 6": "Gerçekte: arıza VAR",
+    "Örnek 7": "Gerçekte: arıza VAR",
+    "Örnek 8": "Gerçekte: arıza VAR",
+    "Örnek 9": "Gerçekte: arıza VAR",
+    "Örnek 10": "Gerçekte: arıza yok (yanlış alarm)",
 }
 
 
 def ornek_risk():
     d = ORNEK_DURUM[st.session_state.ornek_sec]
+    st.session_state.risk = None   # yeni örnek seçilince eski sonuç (ve gerçek sonucu) gizlenir
     for k, val in zip(["hava", "islem", "hiz", "tork", "asinma", "tip"], d):
         st.session_state[k] = round(val - K_C, 2) if k in ("hava", "islem") else val   # ekranda °C
 
@@ -561,7 +575,11 @@ def sayfa_risk():
                                int(st.session_state.tip == "M")]], columns=kolonlar)
         p = float(model.predict_proba(olcek.transform(satir))[0, 1]) * 100
         renk = "Kırmızı" if p >= 70 else "Sarı" if p >= 30 else "Yeşil"
-        st.session_state.risk = dict(p=p, renk=renk, karar=None)
+        # Değerler seçilen örnekle aynı kaldıysa, gerçekte ne olduğunu sonradan göstermek için örneği hatırla
+        d = ORNEK_DURUM[st.session_state.ornek_sec]
+        ayni = [round(d[0] - K_C, 2), round(d[1] - K_C, 2), d[2], d[3], d[4], d[5]] == [
+            st.session_state[k] for k in ("hava", "islem", "hiz", "tork", "asinma", "tip")]
+        st.session_state.risk = dict(p=p, renk=renk, karar=None, ornek=st.session_state.ornek_sec if ayni else None)
 
     with c2, st.container(border=True):
         st.subheader("Sonuç ve karar")
@@ -577,6 +595,10 @@ def sayfa_risk():
                 <div style="font-weight:600">{r['renk']} · Sistemin önerisi: {oneri}</div></div>""", unsafe_allow_html=True)
             st.caption("Eşikler: %30 altı yeşil, %30–70 sarı, %70 üstü kırmızı. "
                        f"Model, hiç görmediği test verisinde arızaların %{yakalama*100:.0f}'ünü sarı veya kırmızı işaretledi.")
+            if r.get("ornek"):
+                gercek = GERCEK[r["ornek"]]
+                (st.success if "VAR (" not in gercek and "yanlış" not in gercek else st.warning)(
+                    f"**{r['ornek']} · {gercek}** (test verisindeki gerçek sonuç; model bunu eğitimde görmedi).")
             if r.get("karar"):
                 st.success(f"Kaydedildi: **{r['karar']}**.")
             else:
