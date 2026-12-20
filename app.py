@@ -515,18 +515,19 @@ ORNEK_DURUM = {
     "Örnek 9": (301.7, 309.8, 1284, 68.2, 111, "M"),
     "Örnek 10": (303.5, 312.9, 1275, 64.4, 113, "L"),
 }
-GERCEK = {
-    "Örnek 1": "Gerçekte: arıza yok",
-    "Örnek 2": "Gerçekte: arıza yok",
-    "Örnek 3": "Gerçekte: arıza VAR (model kaçırdı)",
-    "Örnek 4": "Gerçekte: arıza yok",
-    "Örnek 5": "Gerçekte: arıza yok",
-    "Örnek 6": "Gerçekte: arıza VAR",
-    "Örnek 7": "Gerçekte: arıza VAR",
-    "Örnek 8": "Gerçekte: arıza VAR",
-    "Örnek 9": "Gerçekte: arıza VAR",
-    "Örnek 10": "Gerçekte: arıza yok (yanlış alarm)",
-}
+# Test verisindeki gerçek sonuç (True = gerçekte arıza oldu). Tahmin anında BİLİNMEZ; sadece
+# "Tahmin kaydı" tablosunda, sonradan öğrenilmiş gibi gösterilir.
+GERCEK = {"Örnek 1": False, "Örnek 2": False, "Örnek 3": True, "Örnek 4": False, "Örnek 5": False,
+          "Örnek 6": True, "Örnek 7": True, "Örnek 8": True, "Örnek 9": True, "Örnek 10": False}
+
+
+def gercek_sonuc(ornek, renk):
+    if not ornek:
+        return "Bilinmiyor (değerler elle girildi)"
+    alarm = renk != "Yeşil"                       # sarı veya kırmızı = alarm
+    if GERCEK[ornek]:
+        return "Arıza oldu · model yakaladı" if alarm else "Arıza oldu · MODEL KAÇIRDI"
+    return "Arıza olmadı · YANLIŞ ALARM" if alarm else "Arıza olmadı · model doğru"
 
 
 def ornek_risk():
@@ -538,8 +539,11 @@ def ornek_risk():
 
 def risk_karar(karar, gerekce=""):
     r = st.session_state.risk
-    st.session_state.risk_kayit.insert(0, {"Olasılık (%)": round(r["p"], 1), "Renk": r["renk"], "Karar": karar,
-                                           "Kim": st.session_state.rol, "Gerekçe": gerekce})
+    st.session_state.risk_kayit.insert(0, {
+        "Örnek": r.get("ornek") or "Elle girilen değerler",
+        "Model riski": f"%{str(round(r['p'], 1)).replace('.', ',')} ({r['renk']})",
+        "Verilen karar": karar, "Kim": st.session_state.rol, "Gerekçe": gerekce,
+        "Gerçek sonuç (sonradan öğrenildi)": gercek_sonuc(r.get("ornek"), r["renk"])})
     r["karar"] = karar
 
 
@@ -598,10 +602,6 @@ def sayfa_risk():
                 <div style="font-weight:600">{r['renk']} · Sistemin önerisi: {oneri}</div></div>""", unsafe_allow_html=True)
             st.caption("Eşikler: %30 altı yeşil, %30–70 sarı, %70 üstü kırmızı. "
                        f"Model, hiç görmediği test verisinde arızaların %{yakalama*100:.0f}'ünü sarı veya kırmızı işaretledi.")
-            if r.get("ornek"):
-                gercek = GERCEK[r["ornek"]]
-                (st.success if "VAR (" not in gercek and "yanlış" not in gercek else st.warning)(
-                    f"**{r['ornek']} · {gercek}** (test verisindeki gerçek sonuç; model bunu eğitimde görmedi).")
             if r.get("karar"):
                 st.success(f"Kaydedildi: **{r['karar']}**.")
             else:
@@ -617,7 +617,10 @@ def sayfa_risk():
                 b3.button("Reddet", on_click=risk_karar, args=("Reddet", g.strip()), width="stretch",
                           disabled=not yetkili or len(g.strip()) < 3, help="Önce gerekçe yaz.")
     if st.session_state.risk_kayit:
-        st.subheader("Bakım karar kaydı")
+        st.subheader("Tahmin kaydı")
+        st.caption("Tahmin anında arızanın olup olmayacağını kimse bilmez; ekranda sadece risk ve bakım sorumlusunun kararı vardır. "
+                   "Son sütun sonradan öğrenilen gerçek sonuçtur (burada AI4I test verisinden gelir). "
+                   "Bu kayıtlar modelin ne zaman kaçırdığını ve ne zaman yanlış alarm verdiğini gösterir; ileride modeli yeniden eğitmek için kullanılır.")
         st.dataframe(pd.DataFrame(st.session_state.risk_kayit), hide_index=True, width="stretch")
 
 
